@@ -23,6 +23,17 @@
 #include <sound/jack.h>
 #include <asoc/msm-cdc-pinctrl.h>
 #include <asoc/wcdcal-hwdep.h>
+#if defined(CONFIG_SND_SOC_ES9218P)
+#define ESS_PS_BYPASS 2
+#define ESS_PS_HIFI 3
+int es9218_mode_get(void);
+int es9218_sabre_headphone_on(void);
+int es9218_sabre_headphone_off(void);
+void es9218_hsdet_l_switch_gpio_L(void);
+void es9218_headset_state(int detection);
+int es9218_hifi_exception_state_get(void);
+void es9218_hifi_exception_state_put(void);
+#endif
 #include "wcd-mbhc-legacy.h"
 #include "wcd-mbhc-adc.h"
 #include <asoc/wcd-mbhc-v2-api.h>
@@ -34,6 +45,14 @@ void wcd_mbhc_jack_report(struct wcd_mbhc *mbhc,
 			  struct snd_soc_jack *jack, int status, int mask)
 {
 	snd_soc_jack_report(jack, status, mask);
+#if defined(CONFIG_SND_SOC_ES9218P)
+	if (status == 0 && mask == WCD_MBHC_JACK_MASK)
+		es9218_sabre_headphone_off();
+	else if (status == SND_JACK_HEADPHONE ||
+		 status == SND_JACK_HEADSET ||
+		 status == SND_JACK_LINEOUT)
+		es9218_sabre_headphone_on();
+#endif
 }
 EXPORT_SYMBOL(wcd_mbhc_jack_report);
 
@@ -651,6 +670,10 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 					 __func__, mbhc->hph_status);
 				wcd_mbhc_jack_report(mbhc, &mbhc->headset_jack,
 					0, WCD_MBHC_JACK_MASK);
+#if defined(CONFIG_SND_SOC_ES9218P)
+				if (mbhc->hph_status & WCD_MBHC_JACK_MASK)
+					es9218_sabre_headphone_on();
+#endif
 			}
 			if (mbhc->hph_status == SND_JACK_LINEOUT) {
 
@@ -678,6 +701,9 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 			jack_type == SND_JACK_HEADPHONE)
 			mbhc->hph_status &= ~SND_JACK_HEADSET;
 
+#if defined(CONFIG_SND_SOC_ES9218P)
+		es9218_sabre_headphone_on();
+#endif
 		/* Report insertion */
 		if (jack_type == SND_JACK_HEADPHONE)
 			mbhc->current_plug = MBHC_PLUG_TYPE_HEADPHONE;
@@ -697,6 +723,16 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 		if (mbhc->mbhc_cb->hph_pa_on_status)
 			is_pa_on = mbhc->mbhc_cb->hph_pa_on_status(component);
 
+#if defined(CONFIG_SND_SOC_ES9218P)
+		if (es9218_hifi_exception_state_get() != ESS_PS_BYPASS) {
+			es9218_sabre_headphone_off();
+			mdelay(1);
+			es9218_sabre_headphone_on();
+			mdelay(1);
+			mbhc->ess_hifi_exception = true;
+		}
+#endif
+
 		if (mbhc->impedance_detect &&
 			mbhc->mbhc_cb->compute_impedance &&
 			(mbhc->mbhc_cfg->linein_th != 0) &&
@@ -711,6 +747,7 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 					&mbhc->zl, &mbhc->zr);
 			WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_FSM_EN,
 						 fsm_en);
+#ifndef CONFIG_MACH_LGE
 			if ((mbhc->zl > mbhc->mbhc_cfg->linein_th) &&
 				(mbhc->zr > mbhc->mbhc_cfg->linein_th) &&
 				(jack_type == SND_JACK_HEADPHONE)) {
@@ -734,6 +771,7 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 				pr_debug("%s: Marking jack type as SND_JACK_LINEOUT\n",
 				__func__);
 			}
+#endif /* CONFIG_MACH_LGE */
 		}
 
 		/* Do not calculate impedance again for lineout
@@ -768,6 +806,14 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 
 		pr_debug("%s: Reporting insertion %d(%x)\n", __func__,
 			 jack_type, mbhc->hph_status);
+#if defined(CONFIG_SND_SOC_ES9218P)
+		if (mbhc->ess_hifi_exception) {
+			es9218_sabre_headphone_on();
+			mdelay(1);
+			mbhc->ess_hifi_exception = false;
+			es9218_hifi_exception_state_put();
+		}
+#endif
 		wcd_mbhc_jack_report(mbhc, &mbhc->headset_jack,
 				    (mbhc->hph_status | SND_JACK_MECHANICAL),
 				    WCD_MBHC_JACK_MASK);
@@ -943,6 +989,9 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 		pr_debug("%s: button press is canceled\n", __func__);
 
 	WCD_MBHC_REG_READ(WCD_MBHC_MECH_DETECTION_TYPE, detection_type);
+#if defined(CONFIG_SND_SOC_ES9218P)
+	es9218_headset_state(detection_type);
+#endif
 
 	/* Set the detection type appropriately */
 	WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_MECH_DETECTION_TYPE,
@@ -970,8 +1019,17 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 		/* If moisture is present, then enable polling, disable
 		 * moisture detection and wait for interrupt
 		 */
+#if defined(CONFIG_SND_SOC_ES9218P)
+		if (es9218_mode_get() != ESS_PS_HIFI) {
+			if (wcd_mbhc_moisture_detect(mbhc, detection_type)) {
+				es9218_sabre_headphone_off();
+				goto done;
+			}
+		}
+#else
 		if (wcd_mbhc_moisture_detect(mbhc, detection_type))
 			goto done;
+#endif
 
 		/* Make sure MASTER_BIAS_CTL is enabled */
 		mbhc->mbhc_cb->mbhc_bias(component, true);
@@ -1002,6 +1060,9 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 			mbhc->mbhc_fn->wcd_mbhc_detect_plug_type(mbhc);
 	} else if ((mbhc->current_plug != MBHC_PLUG_TYPE_NONE)
 			&& !detection_type) {
+#if defined(CONFIG_SND_SOC_ES9218P)
+		es9218_hsdet_l_switch_gpio_L();
+#endif
 		/* Disable external voltage source to micbias if present */
 		if (mbhc->mbhc_cb->enable_mb_source)
 			mbhc->mbhc_cb->enable_mb_source(mbhc, false);
@@ -1076,6 +1137,9 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 		}
 
 	} else if (!detection_type) {
+#if defined(CONFIG_SND_SOC_ES9218P)
+		es9218_hsdet_l_switch_gpio_L();
+#endif
 		/* Disable external voltage source to micbias if present */
 		if (mbhc->mbhc_cb->enable_mb_source)
 			mbhc->mbhc_cb->enable_mb_source(mbhc, false);
@@ -1083,6 +1147,9 @@ static void wcd_mbhc_swch_irq_handler(struct wcd_mbhc *mbhc)
 		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_FSM_EN, 0);
 		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_BTN_ISRC_CTL, 0);
 		mbhc->extn_cable_hph_rem = false;
+#ifdef CONFIG_MACH_LGE
+		wcd_mbhc_report_plug(mbhc, 0, SND_JACK_UNSUPPORTED);
+#endif
 	}
 
 done:
@@ -1106,6 +1173,9 @@ static irqreturn_t wcd_mbhc_mech_plug_detect_irq(int irq, void *data)
 		r = IRQ_NONE;
 	} else {
 		/* Call handler */
+#if defined(CONFIG_SND_SOC_ES9218P)
+		es9218_sabre_headphone_on();
+#endif
 		wcd_mbhc_swch_irq_handler(mbhc);
 		mbhc->mbhc_cb->lock_sleep(mbhc, false);
 	}

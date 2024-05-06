@@ -3432,6 +3432,11 @@ int adm_open_v2(int port_id, int path, int rate, int channel_mode, int topology,
 		 __func__, port_id, path, rate, channel_mode, perf_mode,
 		 topology);
 
+#if defined(CONFIG_SND_SOC_TFA9878)
+	if(port_id == AFE_PORT_ID_PRIMARY_MI2S_RX ) {
+		bit_width = 24;
+	}
+#endif
 	port_id = q6audio_convert_virtual_to_portid(port_id);
 	port_idx = adm_validate_and_get_port_index(port_id);
 	if (port_idx < 0) {

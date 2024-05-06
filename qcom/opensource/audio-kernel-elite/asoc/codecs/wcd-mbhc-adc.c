@@ -712,6 +712,14 @@ static void wcd_correct_swch_plug(struct work_struct *work)
 		WCD_MBHC_RSC_UNLOCK(mbhc);
 	}
 
+#ifdef CONFIG_MACH_LGE
+	if (plug_type == MBHC_PLUG_TYPE_HIGH_HPH) {
+		plug_type = MBHC_PLUG_TYPE_HEADSET;
+		WCD_MBHC_RSC_LOCK(mbhc);
+		wcd_mbhc_find_plug_and_report(mbhc, plug_type);
+		WCD_MBHC_RSC_UNLOCK(mbhc);
+	}
+#endif
 	/*
 	 * Set DETECTION_DONE bit for HEADSET and ANC_HEADPHONE,
 	 * so that btn press/release interrupt can be generated.
@@ -836,15 +844,34 @@ correct_plug_type:
 		}
 
 		if (output_mv > hs_threshold || mbhc->force_linein == true) {
+#ifdef CONFIG_MACH_LGE
+			if (mbhc->current_plug == MBHC_PLUG_TYPE_HEADSET) {
+				mbhc->mbhc_cb->mbhc_micb_ctrl_thr_mic(
+						component, MIC_BIAS_2, true);
+				plug_type = MBHC_PLUG_TYPE_HEADSET;
+				if (mbhc->is_hs_recording)
+					goto enable_supply;
+				wrk_complete = false;
+			}
+#else
 			pr_debug("%s: cable is extension cable\n", __func__);
 			plug_type = MBHC_PLUG_TYPE_HIGH_HPH;
 			wrk_complete = true;
+#endif
 		} else {
 			pr_debug("%s: cable might be headset: %d\n", __func__,
 				 plug_type);
 			if (plug_type != MBHC_PLUG_TYPE_GND_MIC_SWAP) {
 				plug_type = wcd_mbhc_get_plug_from_adc(
 						mbhc, output_mv);
+#ifdef CONFIG_MACH_LGE
+				if (plug_type == MBHC_PLUG_TYPE_HIGH_HPH) {
+					plug_type = MBHC_PLUG_TYPE_HEADSET;
+					mbhc->mbhc_cb->mbhc_micb_ctrl_thr_mic(
+						component, MIC_BIAS_2, true);
+					mbhc->micbias_enable = true;
+				}
+#endif
 				if (!spl_hs_reported &&
 				    spl_hs_count == WCD_MBHC_SPL_HS_CNT) {
 					spl_hs_reported = true;
@@ -916,6 +943,15 @@ report:
 	WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_ADC_MODE, 0);
 	WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_ADC_EN, 0);
 
+#ifdef CONFIG_MACH_LGE
+	if (plug_type == MBHC_PLUG_TYPE_HIGH_HPH) {
+		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_ELECT_ISRC_EN, 0);
+		plug_type = MBHC_PLUG_TYPE_HEADSET;
+		mbhc->mbhc_cb->mbhc_micb_ctrl_thr_mic(component, MIC_BIAS_2,
+						      true);
+		mbhc->micbias_enable = true;
+	}
+#endif
 	WCD_MBHC_RSC_LOCK(mbhc);
 	wcd_mbhc_find_plug_and_report(mbhc, plug_type);
 	WCD_MBHC_RSC_UNLOCK(mbhc);
