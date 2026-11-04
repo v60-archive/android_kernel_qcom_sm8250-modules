@@ -1368,6 +1368,24 @@ static int _verify_input_list(unsigned int count, void __user *ptr,
 	return 1;
 }
 
+/*
+ * Copy one cmdlist/objlist/synclist entry: min(ksize, usize) bytes, the tail
+ * of a larger user struct is ignored. Older Adreno UMDs pass larger structs
+ * with non-zero tails, which copy_struct_from_user() rejects (-E2BIG, turned
+ * into -EFAULT), dropping the submission.
+ */
+static int kgsl_copy_list_entry(void *dst, size_t ksize, void __user *src,
+		size_t usize)
+{
+	if (copy_from_user(dst, src, min(ksize, usize)))
+		return -EFAULT;
+
+	if (usize < ksize)
+		memset(dst + usize, 0, ksize - usize);
+
+	return 0;
+}
+
 int kgsl_drawobj_cmd_add_ibdesc_list(struct kgsl_device *device,
 		struct kgsl_drawobj_cmd *cmdobj, void __user *ptr, int count)
 {
@@ -1479,7 +1497,7 @@ int kgsl_drawobj_cmd_add_cmdlist(struct kgsl_device *device,
 		return ret;
 
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&obj, sizeof(obj), ptr, size))
+		if (kgsl_copy_list_entry(&obj, sizeof(obj), ptr, size))
 			return -EFAULT;
 
 		/* Sanity check the flags */
@@ -1518,7 +1536,7 @@ int kgsl_drawobj_cmd_add_memlist(struct kgsl_device *device,
 		return ret;
 
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&obj, sizeof(obj), ptr, size))
+		if (kgsl_copy_list_entry(&obj, sizeof(obj), ptr, size))
 			return -EFAULT;
 
 		if (!(obj.flags & KGSL_OBJLIST_MEMOBJ)) {
@@ -1596,7 +1614,7 @@ int kgsl_drawobj_sync_add_synclist(struct kgsl_device *device,
 		return -ENOMEM;
 
 	for (i = 0; i < count; i++) {
-		if (copy_struct_from_user(&syncpoint, sizeof(syncpoint), ptr, size))
+		if (kgsl_copy_list_entry(&syncpoint, sizeof(syncpoint), ptr, size))
 			return -EFAULT;
 
 		sync.type = syncpoint.type;

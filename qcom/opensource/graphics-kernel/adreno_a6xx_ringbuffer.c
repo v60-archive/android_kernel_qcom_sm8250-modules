@@ -210,7 +210,8 @@ int a6xx_ringbuffer_init(struct adreno_device *adreno_dev)
 	return 0;
 }
 
-#define A6XX_SUBMIT_MAX 79
+/* Includes the CP_SET_PROTECTED_MODE pair around internal submissions */
+#define A6XX_SUBMIT_MAX 83
 
 int a6xx_ringbuffer_addcmds(struct adreno_device *adreno_dev,
 		struct adreno_ringbuffer *rb, struct adreno_context *drawctxt,
@@ -235,10 +236,13 @@ int a6xx_ringbuffer_addcmds(struct adreno_device *adreno_dev,
 		drawctxt->internal_timestamp = rb->timestamp;
 
 	/*
-	 * if APRIV is enabled we assume all submissions are run with protected
-	 * mode off
+	 * With APRIV, user submissions run with protected mode off. Internal
+	 * submissions keep the CP_SET_PROTECTED_MODE pair: the CP comes out of
+	 * reset in protected mode unless the bootloader's splash stream left it
+	 * off, and the perfcounter SRAM clear on a context switch writes a
+	 * protected register (A6XX_RBBM_PERFCTR_SRAM_INIT_CMD, 0x50e).
 	 */
-	if (ADRENO_FEATURE(adreno_dev, ADRENO_APRIV))
+	if (drawctxt && ADRENO_FEATURE(adreno_dev, ADRENO_APRIV))
 		flags &= ~F_NOTPROTECTED;
 
 	cmds = adreno_ringbuffer_allocspace(rb, size);
