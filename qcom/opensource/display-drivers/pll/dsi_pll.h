@@ -22,6 +22,11 @@ struct lpfr_cfg {
 
 struct dsi_pll_vco_clk {
 	struct clk_hw	hw;
+	/*
+	 * The clock core clears hw->init on registration; vco_7nm_prepare()
+	 * uses these to call the right set_rate() (normal or shadow VCO).
+	 */
+	const struct clk_ops *clk_ops;
 	unsigned long	ref_clk_rate;
 	u64	min_rate;
 	u64	max_rate;

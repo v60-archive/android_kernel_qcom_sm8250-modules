@@ -1576,7 +1576,12 @@ static int vco_7nm_prepare(struct clk_hw *hw)
 
 	if ((pll->vco_cached_rate != 0) &&
 	    (pll->vco_cached_rate == clk_hw_get_rate(hw))) {
-		rc = hw->init->ops->set_rate(hw, pll->vco_cached_rate,
+		if (!vco->clk_ops || !vco->clk_ops->set_rate) {
+			pr_err("pll(%d) has no set_rate op\n", pll->index);
+			mdss_pll_resource_enable(pll, false);
+			return -EINVAL;
+		}
+		rc = vco->clk_ops->set_rate(hw, pll->vco_cached_rate,
 				pll->vco_cached_rate);
 		if (rc) {
 			pr_err("pll(%d) set_rate failed, rc=%d\n",
@@ -2739,7 +2744,9 @@ int dsi_pll_clock_register_7nm(struct platform_device *pdev,
 		dsi0pll_byteclk_mux.clkr.regmap = rmap;
 
 		dsi0pll_vco_clk.priv = pll_res;
+		dsi0pll_vco_clk.clk_ops = dsi0pll_vco_clk.hw.init->ops;
 		dsi0pll_shadow_vco_clk.priv = pll_res;
+		dsi0pll_shadow_vco_clk.clk_ops = dsi0pll_shadow_vco_clk.hw.init->ops;
 
 		if (dsi_pll_7nm_is_hw_revision_v4_1(pll_res)) {
 			dsi0pll_vco_clk.min_rate = 600000000;
@@ -2799,7 +2806,9 @@ int dsi_pll_clock_register_7nm(struct platform_device *pdev,
 				pll_res, &dsi_pll_7nm_config);
 		dsi1pll_byteclk_mux.clkr.regmap = rmap;
 		dsi1pll_vco_clk.priv = pll_res;
+		dsi1pll_vco_clk.clk_ops = dsi1pll_vco_clk.hw.init->ops;
 		dsi1pll_shadow_vco_clk.priv = pll_res;
+		dsi1pll_shadow_vco_clk.clk_ops = dsi1pll_shadow_vco_clk.hw.init->ops;
 
 		if (dsi_pll_7nm_is_hw_revision_v4_1(pll_res)) {
 			dsi1pll_vco_clk.min_rate = 600000000;

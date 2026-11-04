@@ -221,6 +221,11 @@ static inline bool is_gdsc_disabled(struct mdss_pll_resources *pll_res)
 static inline int mdss_pll_div_prepare(struct clk_hw *hw)
 {
 	struct clk_hw *parent_hw = clk_hw_get_parent(hw);
+
+	/* hw->init is cleared once the clock is registered */
+	if (!hw->init)
+		return 0;
+
 	/* Restore the divider's value */
 	return hw->init->ops->set_rate(hw, clk_hw_get_rate(hw),
 				clk_hw_get_rate(parent_hw));

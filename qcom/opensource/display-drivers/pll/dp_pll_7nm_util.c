@@ -543,6 +543,10 @@ int dp_vco_prepare_7nm(struct clk_hw *hw)
 
 	if ((dp_res->vco_cached_rate != 0)
 		&& (dp_res->vco_cached_rate == vco->rate)) {
+		/* hw->init is cleared once the clock is registered */
+		if (!vco->hw.init)
+			goto skip_cached_rate;
+
 		rc = vco->hw.init->ops->set_rate(hw,
 			dp_res->vco_cached_rate, dp_res->vco_cached_rate);
 		if (rc) {
@@ -552,6 +556,7 @@ int dp_vco_prepare_7nm(struct clk_hw *hw)
 			goto error;
 		}
 	}
+skip_cached_rate:
 
 	rc = dp_pll_enable_7nm(hw);
 	if (rc) {
