@@ -450,12 +450,19 @@ static int dsi_phy_driver_probe(struct platform_device *pdev)
 		goto fail_settings;
 	}
 
-	rc = dsi_catalog_phy_pll_setup(&dsi_phy->hw,
-			dsi_phy->pll->pll_revision);
-	if (rc) {
-		DSI_PHY_ERR(dsi_phy, "Catalog does not support PLL version (%d)\n",
-		       dsi_phy->pll->pll_revision);
-		goto fail_settings;
+	/*
+	 * Without "pll-label" the PLL is a separate node (the 7nm PLL in pll/
+	 * on kona), so don't install the integrated PLL ops: pll_revision is
+	 * left at 0, which would select the 4nm ones.
+	 */
+	if (of_find_property(pdev->dev.of_node, "pll-label", NULL)) {
+		rc = dsi_catalog_phy_pll_setup(&dsi_phy->hw,
+				dsi_phy->pll->pll_revision);
+		if (rc) {
+			DSI_PHY_ERR(dsi_phy, "Catalog does not support PLL version (%d)\n",
+			       dsi_phy->pll->pll_revision);
+			goto fail_settings;
+		}
 	}
 
 	item->phy = dsi_phy;
