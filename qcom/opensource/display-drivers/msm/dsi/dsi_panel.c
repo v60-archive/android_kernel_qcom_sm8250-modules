@@ -23,6 +23,8 @@
 #include "sde_dbg.h"
 #include "sde_dsc_helper.h"
 #include "sde_vdc_helper.h"
+#include "dsi_panel_ext.h"
+
 
 /**
  * topology is currently defined by a set of following 3 values:
@@ -645,6 +647,11 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 
 	if (panel->host_config.ext_bridge_mode)
 		return 0;
+
+	if (dsi_lhbm_blocks_bl(panel)) {
+		DSI_DEBUG("lhbm: skip backlight %u\n", bl_lvl);
+		return 0;
+	}
 
 	DSI_DEBUG("backlight type:%d lvl:%d\n", bl->type, bl_lvl);
 	switch (bl->type) {
@@ -4160,6 +4167,9 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 
 	mutex_init(&panel->panel_lock);
 
+	/* after mutex_init(): this creates the sysfs nodes that take panel_lock */
+	dsi_panel_ext_init(panel);
+
 	return panel;
 error:
 	kfree(panel);
@@ -4168,6 +4178,7 @@ error:
 
 void dsi_panel_put(struct dsi_panel *panel)
 {
+	dsi_panel_ext_put(panel);
 	drm_panel_remove(&panel->drm_panel);
 
 	/* free resources allocated for ESD check */
@@ -5271,6 +5282,7 @@ int dsi_panel_enable(struct dsi_panel *panel)
 		}
 	}
 	panel->panel_initialized = true;
+	dsi_panel_ext_enable_locked(panel);
 
 error:
 	mutex_unlock(&panel->panel_lock);
@@ -5335,6 +5347,8 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	}
 
 	mutex_lock(&panel->panel_lock);
+
+	dsi_panel_ext_disable_locked(panel);
 
 	/* Avoid sending panel off commands when ESD recovery is underway */
 	if (!atomic_read(&panel->esd_recovery_pending)) {
