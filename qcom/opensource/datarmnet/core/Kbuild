@@ -21,8 +21,13 @@ rmnet_core-y := \
 	rmnet_vnd.o
 
 rmnet_core-y += \
-	rmnet_ll.o \
-	rmnet_ll_ipa.o
+	rmnet_ll.o
+
+ifeq ($(RMNET_LL_MHI),y)
+rmnet_core-y += rmnet_ll_mhi.o
+else
+rmnet_core-y += rmnet_ll_ipa.o
+endif
 
 #DFC sources
 rmnet_core-y += \
@@ -38,4 +43,12 @@ obj-m += rmnet_ctl.o
 rmnet_ctl-y := \
 	rmnet_ctl_client.o \
 	rmnet_ctl_ipa.o
+endif
+
+ifeq ($(RMNET_CTL_MHI),y)
+ccflags-y += -DRMNET_CTL_MHI
+obj-m += rmnet_ctl.o
+rmnet_ctl-y := \
+	rmnet_ctl_client.o \
+	rmnet_ctl_mhi.o
 endif

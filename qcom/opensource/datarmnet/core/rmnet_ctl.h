@@ -31,7 +31,7 @@ struct rmnet_ctl_client_if {
 		       const void *data, unsigned int len);
 };
 
-#ifdef CONFIG_RMNET_LA_PLATFORM
+#if defined(CONFIG_RMNET_LA_PLATFORM) || defined(RMNET_CTL_MHI)
 struct rmnet_ctl_client_if *rmnet_ctl_if(void);
 int rmnet_ctl_get_stats(u64 *s, int n);
 #else
