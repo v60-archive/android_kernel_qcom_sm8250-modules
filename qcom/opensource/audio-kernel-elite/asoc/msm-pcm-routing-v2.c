@@ -43912,6 +43912,19 @@ void msm_routing_pcm_free(struct snd_soc_component *component,
 	msm_pcm_routing_hwdep_free(pcm);
 }
 
+/* No registers: the table uses reg 0 as a placeholder for AIF widgets and muxes. */
+static unsigned int msm_routing_virt_read(struct snd_soc_component *component,
+					  unsigned int reg)
+{
+	return 0;
+}
+
+static int msm_routing_virt_write(struct snd_soc_component *component,
+				  unsigned int reg, unsigned int val)
+{
+	return 0;
+}
+
 static struct snd_soc_component_driver msm_soc_routing_component = {
 	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
@@ -43919,6 +43932,8 @@ static struct snd_soc_component_driver msm_soc_routing_component = {
 	.close = msm_routing_pcm_ops_close,
 	.prepare = msm_routing_pcm_ops_prepare,
 	.probe		= msm_routing_probe,
+	.read		= msm_routing_virt_read,
+	.write		= msm_routing_virt_write,
 	.pcm_construct	= msm_routing_pcm_new,
 	.pcm_destruct	= msm_routing_pcm_free,
 };
