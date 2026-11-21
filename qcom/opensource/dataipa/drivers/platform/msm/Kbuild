@@ -26,7 +26,7 @@ LINUXINCLUDE    += -include $(srctree)/../sm8250-modules/qcom/opensource/dataipa
 endif
 endif
 
-ifeq ($(filter $(CONFIG_ARCH_KHAJE) $(CONFIG_ARCH_BLAIR) $(CONFIG_ARCH_HOLI) $(CONFIG_ARCH_MONACO), y), y)
+ifeq ($(filter $(CONFIG_ARCH_KHAJE) $(CONFIG_ARCH_BLAIR) $(CONFIG_ARCH_HOLI) $(CONFIG_ARCH_MONACO) $(CONFIG_ARCH_KONA), y), y)
 DATAIPADRVTOP = $(srctree)/../sm8250-modules/qcom/opensource/dataipa/drivers/platform/msm
 LINUXINCLUDE    += -include $(srctree)/../sm8250-modules/qcom/opensource/dataipa/config/dataipa_vendor_ipav4.h
 include $(srctree)/../sm8250-modules/qcom/opensource/dataipa/config/dataipa_GKI_ipav4.conf
