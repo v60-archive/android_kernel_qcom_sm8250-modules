@@ -45,6 +45,11 @@ else
 endif
 endif
 
+ifeq ($(CONFIG_ARCH_KONA), y)
+	include $(DISPLAY_ROOT)/config/gki_konadisp.conf
+	LINUX_INC += -include $(DISPLAY_ROOT)/config/gki_konadispconf.h
+endif
+
 ifeq ($(CONFIG_ARCH_KALAMA), y)
 ifeq ($(CONFIG_ARCH_QTI_VM), y)
         include $(DISPLAY_ROOT)/config/gki_kalamadisptui.conf
@@ -65,6 +70,7 @@ LINUX_INC +=	-I$(KERNEL_SRC)/include/linux \
 
 LINUX_INC +=	-I$(DISPLAY_ROOT) \
 	-I$(DISPLAY_ROOT)/include \
+	-I$(srctree)/drivers/clk/qcom \
 	-I$(KERNEL_ROOT)/drivers/clk/qcom \
 	-I$(KERNEL_SRC)/drivers/clk/qcom \
 	-I$(DISPLAY_ROOT)/include/linux \
@@ -109,7 +115,7 @@ CDEFINES += -DMULTI_IF_NAME=\"$(CHIP_NAME)\"
 endif
 
 ######### CONFIG_DRM_MSM ########
-obj-m += msm_drm.o
+obj-$(CONFIG_DRM_MSM) += msm_drm.o
 
 msm_drm-$(CONFIG_HDCP_QSEECOM) := ../hdcp/msm_hdcp.o \
 				  dp/dp_hdcp2p2.o \

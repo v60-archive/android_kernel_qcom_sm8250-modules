@@ -2,6 +2,10 @@
 # MDSS 7nm DSI and DP PLLs (kona)
 
 ccflags-y := -I$(srctree)/drivers/clk/qcom/
+# the CONFIG_QCOM_MDSS_* switches come from the target conf, not the kernel config
+ifeq ($(CONFIG_ARCH_KONA), y)
+ccflags-y += -include $(DISPLAY_ROOT)/config/gki_konadispconf.h
+endif
 
 obj-$(CONFIG_QCOM_MDSS_PLL)    += pll_drv.o
 obj-$(CONFIG_QCOM_MDSS_PLL)    += pll_util.o

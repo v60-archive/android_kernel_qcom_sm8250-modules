@@ -12,5 +12,10 @@ LINUXINCLUDE    += \
 		   -I$(DISPLAY_ROOT)/include
 USERINCLUDE     += -I$(DISPLAY_ROOT)/include/uapi/display
 
+# kona: the display switches come from the target conf, not the kernel config
+ifeq ($(CONFIG_ARCH_KONA), y)
+include $(DISPLAY_ROOT)/config/gki_konadisp.conf
+endif
+
 obj-$(CONFIG_DRM_MSM) += msm/
 obj-$(CONFIG_QCOM_MDSS_PLL) += pll/
