@@ -16,6 +16,14 @@ include \
 	$(WLAN_PLATFORM_ROOT)/icnss2/sun_gki_defconfig
 endif
 
+ifeq ($(CONFIG_ARCH_KONA), y)
+include \
+	$(WLAN_PLATFORM_ROOT)/cnss2/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_genl/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_prealloc/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_utils/kona_gki_defconfig
+endif
+
 ifeq ($(CONFIG_CNSS_OUT_OF_TREE),y)
 KBUILD_CPPFLAGS += -DCONFIG_CNSS_OUT_OF_TREE
 endif

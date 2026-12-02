@@ -68,6 +68,16 @@ include \
 	$(WLAN_PLATFORM_ROOT)/cnss_utils/sun_gki_defconfig
 endif
 
+ifeq ($(CONFIG_ARCH_KONA), y)
+CONFIG_QCA_CLD_WLAN_PROFILE=qca6390
+
+include \
+	$(WLAN_PLATFORM_ROOT)/cnss2/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_genl/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_prealloc/kona_gki_defconfig \
+	$(WLAN_PLATFORM_ROOT)/cnss_utils/kona_gki_defconfig
+endif
+
 include $(WLAN_ROOT)/configs/$(CONFIG_QCA_CLD_WLAN_PROFILE)_defconfig
 
 # add configurations in WLAN_CFG_OVERRIDE

@@ -8,6 +8,10 @@ ifeq ($(CONFIG_ARCH_SUN), y)
 include $(WLAN_PLATFORM_ROOT)/cnss_prealloc/sun_gki_defconfig
 endif
 
+ifeq ($(CONFIG_ARCH_KONA), y)
+include $(WLAN_PLATFORM_ROOT)/cnss_prealloc/kona_gki_defconfig
+endif
+
 ccflags-y += -Wmissing-prototypes
 
 ifeq ($(CONFIG_CNSS_OUT_OF_TREE),y)
