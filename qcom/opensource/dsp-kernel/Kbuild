@@ -33,7 +33,12 @@ frpc_trusted-adsprpc-y := dsp/adsprpc.o	\
 
 cdsp-loader-y := dsp/cdsp-loader.o
 
-obj-m := frpc-adsprpc.o cdsp-loader.o
+ifneq ($(CONFIG_MSM_ADSPRPC), y)
+obj-m += frpc-adsprpc.o
+endif
+ifneq ($(CONFIG_MSM_CDSP_LOADER), y)
+obj-m += cdsp-loader.o
+endif
 
 BOARD_VENDOR_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/frpc-adsprpc.ko
 #BOARD_VENDOR_KERNEL_MODULES += $(KERNEL_MODULES_OUT)/cdsp-loader.ko
