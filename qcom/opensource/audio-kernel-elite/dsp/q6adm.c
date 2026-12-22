@@ -2561,7 +2561,7 @@ static void send_adm_cal_type(int fedai_id, int cal_index, int path, int port_id
 			ret = -EINVAL;
 			goto unlock;
 		}
-		ret = hyp_assign_phys(cal_block->cal_data.paddr,
+		ret = msm_audio_hyp_assign_phys(cal_block->cal_data.paddr,
 				      cal_block->map_data.map_size,
 				      source_vm, 1, dest_vm, dest_perms, 2);
 		if (ret < 0) {
@@ -4399,7 +4399,7 @@ int adm_close(int port_id, int perf_mode, int copp_idx)
 										__func__, cal_index, ret);
 							cal_block->map_data.q6map_handle = 0;
 						}
-						ret = hyp_assign_phys(
+						ret = msm_audio_hyp_assign_phys(
 							cal_block->cal_data.paddr,
 							cal_block->map_data.map_size,
 							source_vm, 2, dest_vm,
@@ -4466,7 +4466,7 @@ int adm_close(int port_id, int perf_mode, int copp_idx)
 								__func__, cal_index, ret);
 					cal_block->map_data.q6map_handle = 0;
 				}
-				ret = hyp_assign_phys(cal_block->cal_data.paddr,
+				ret = msm_audio_hyp_assign_phys(cal_block->cal_data.paddr,
 						cal_block->map_data.map_size,
 						source_vm, 2, dest_vm,
 						dest_perms, 1);

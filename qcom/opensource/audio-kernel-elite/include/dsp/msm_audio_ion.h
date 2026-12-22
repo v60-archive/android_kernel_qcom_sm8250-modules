@@ -9,6 +9,28 @@
 #include <sound/pcm.h>
 #include <linux/msm_ion.h>
 #include <linux/dma-mapping.h>
+#include <linux/qcom_scm.h>
+
+/* hyp_assign_phys() calling convention on top of qcom_scm_assign_mem() */
+static inline int msm_audio_hyp_assign_phys(phys_addr_t addr, u64 size,
+					    int *source_vm, int source_nelems,
+					    int *dest_vm, int *dest_perms,
+					    int dest_nelems)
+{
+	struct qcom_scm_vmperm newvm[3];
+	u64 src = 0;
+	int i;
+
+	if (dest_nelems > ARRAY_SIZE(newvm))
+		return -EINVAL;
+	for (i = 0; i < source_nelems; i++)
+		src |= BIT_ULL(source_vm[i]);
+	for (i = 0; i < dest_nelems; i++) {
+		newvm[i].vmid = dest_vm[i];
+		newvm[i].perm = dest_perms[i];
+	}
+	return qcom_scm_assign_mem(addr, size, &src, newvm, dest_nelems);
+}
 
 enum {
 	MSM_AUDIO_ION_INV_CACHES = 0,

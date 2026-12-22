@@ -1302,7 +1302,7 @@ static int voice_unmap_cal_block(struct voice_data *v, int cal_index)
 			result = -EINVAL;
 			goto unlock;
 		}
-		result = hyp_assign_phys(cal_block->cal_data.paddr,
+		result = msm_audio_hyp_assign_phys(cal_block->cal_data.paddr,
 					 cal_block->map_data.map_size,
 					 source_vm, 2, dest_vm, dest_perms, 1);
 		if (result < 0) {
@@ -1538,7 +1538,7 @@ fail:
 				mutex_unlock(&common.cal_data[CVP_VOCPROC_CAL]->lock);
 				return -EINVAL;
 			}
-			result = hyp_assign_phys(
+			result = msm_audio_hyp_assign_phys(
 					cal_block->cal_data.paddr,
 					cal_block->map_data.map_size,
 					source_vm, 2, dest_vm, dest_perms, 1);
@@ -2785,7 +2785,7 @@ static int voice_get_cal(struct cal_block_data **cal_block,
 			ret = -EINVAL;
 			goto done;
 		}
-		ret = hyp_assign_phys((*cal_block)->cal_data.paddr,
+		ret = msm_audio_hyp_assign_phys((*cal_block)->cal_data.paddr,
 				      (*cal_block)->map_data.map_size,
 				      source_vm, 1, dest_vm, dest_perms, 2);
 		if (ret < 0) {
@@ -3463,7 +3463,7 @@ static int voice_send_cvp_deregister_cal_cmd(struct voice_data *v)
 			ret = -EINVAL;
 			goto done;
 		}
-		ret = hyp_assign_phys(cal_block->cal_data.paddr,
+		ret = msm_audio_hyp_assign_phys(cal_block->cal_data.paddr,
 				      cal_block->map_data.map_size,
 				      source_vm, 2, dest_vm, dest_perms, 1);
 		if (ret < 0) {
@@ -7287,7 +7287,7 @@ fail:
 				mutex_unlock(&common.cal_data[CVP_VOCPROC_CAL]->lock);
 				goto done;
 			}
-			result = hyp_assign_phys(
+			result = msm_audio_hyp_assign_phys(
 					cal_block->cal_data.paddr,
 					cal_block->map_data.map_size,
 					source_vm, 2, dest_vm, dest_perms, 1);

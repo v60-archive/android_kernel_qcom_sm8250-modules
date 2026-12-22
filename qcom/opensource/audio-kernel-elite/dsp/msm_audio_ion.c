@@ -13,12 +13,16 @@
 #include <linux/list.h>
 #include <linux/dma-mapping.h>
 #include <linux/dma-buf.h>
+#include <linux/dma-heap.h>
+#include <linux/iosys-map.h>
 #include <linux/platform_device.h>
 #include <linux/of_device.h>
 #include <linux/export.h>
 #include <linux/ion.h>
 #include <ipc/apr.h>
 #include <dsp/msm_audio_ion.h>
+
+MODULE_IMPORT_NS(DMA_BUF);
 
 #define MSM_AUDIO_ION_PROBED (1 << 0)
 
@@ -251,7 +255,11 @@ static void *msm_audio_ion_map_kernel(struct dma_buf *dma_buf)
 		goto exit;
 	}
 
-	addr = dma_buf_vmap(dma_buf);
+	{
+		struct iosys_map map;
+
+		addr = dma_buf_vmap(dma_buf, &map) ? NULL : map.vaddr;
+	}
 	if (!addr) {
 		pr_err("%s: kernel mapping of dma_buf failed\n",
 		       __func__);
@@ -305,7 +313,11 @@ static int msm_audio_ion_unmap_kernel(struct dma_buf *dma_buf)
 		goto err;
 	}
 
-	dma_buf_vunmap(dma_buf, vaddr);
+	{
+		struct iosys_map map = IOSYS_MAP_INIT_VADDR(vaddr);
+
+		dma_buf_vunmap(dma_buf, &map);
+	}
 
 	rc = dma_buf_end_cpu_access(dma_buf, DMA_BIDIRECTIONAL);
 	if (rc) {
@@ -384,11 +396,16 @@ int msm_audio_ion_alloc(struct dma_buf **dma_buf, size_t bufsz,
 	}
 
 	if (msm_audio_ion_data.smmu_enabled == true) {
-		pr_debug("%s: system heap is used\n", __func__);
-		*dma_buf = ion_alloc(bufsz, ION_HEAP(ION_SYSTEM_HEAP_ID), 0);
+		struct dma_heap *heap = dma_heap_find("qcom,system-uncached");
+
+		pr_debug("%s: system-uncached heap is used\n", __func__);
+		*dma_buf = heap ? dma_heap_buffer_alloc(heap, bufsz, O_RDWR, 0) :
+				  ERR_PTR(-ENODEV);
+		if (heap)
+			dma_heap_put(heap);
 	} else {
-		pr_debug("%s: audio heap is used\n", __func__);
-		*dma_buf = ion_alloc(bufsz, ION_HEAP(ION_AUDIO_HEAP_ID), 0);
+		pr_err("%s: no audio carveout heap without SMMU\n", __func__);
+		*dma_buf = ERR_PTR(-ENODEV);
 	}
 	if (IS_ERR_OR_NULL((void *)(*dma_buf))) {
 		if (IS_ERR((void *)(*dma_buf)))

@@ -36,6 +36,8 @@
 #include "msm-pcm-routing-v2.h"
 
 
+MODULE_IMPORT_NS(DMA_BUF);
+
 #define DRV_NAME "msm-pcm-q6-noirq"
 
 #define PCM_MASTER_VOL_MAX_STEPS	0x2000
