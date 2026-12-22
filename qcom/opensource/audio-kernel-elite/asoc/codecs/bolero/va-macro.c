@@ -1149,7 +1149,7 @@ static int va_macro_enable_dmic(struct snd_soc_dapm_widget *w,
 				snd_soc_dapm_to_component(w->dapm);
 	unsigned int dmic = 0;
 
-	dmic = (snd_soc_component_read32(component, adc_mux0_cfg) >> 4) - 1;
+	dmic = (snd_soc_component_read(component, adc_mux0_cfg) >> 4) - 1;
 
 	dev_dbg(component->dev, "%s: event %d DMIC%d\n",
 		__func__, event,  dmic);
@@ -1205,7 +1205,7 @@ static int va_macro_enable_dec(struct snd_soc_dapm_widget *w,
 				VA_MACRO_ADC_MUX_CFG_OFFSET * decimator;
 	tx_fs_reg = BOLERO_CDC_VA_TX0_TX_PATH_CTL +
 				VA_MACRO_TX_PATH_OFFSET * decimator;
-	va_priv->pcm_rate[decimator] = (snd_soc_component_read32(component,
+	va_priv->pcm_rate[decimator] = (snd_soc_component_read(component,
 				tx_fs_reg) & 0x0F);
 
 	if(!is_smic_enabled(component, decimator))

@@ -154,10 +154,10 @@ static int wcd937x_handle_post_irq(void *data)
 static int wcd937x_init_reg(struct snd_soc_component *component)
 {
 	u32 val =0;
-	val = snd_soc_component_read32(component, WCD937X_DIGITAL_EFUSE_REG_29)
+	val = snd_soc_component_read(component, WCD937X_DIGITAL_EFUSE_REG_29)
 	     & 0x0F;
-	if (snd_soc_component_read32(component, WCD937X_DIGITAL_EFUSE_REG_16)
-	    == 0x02 || snd_soc_component_read32(component,
+	if (snd_soc_component_read(component, WCD937X_DIGITAL_EFUSE_REG_16)
+	    == 0x02 || snd_soc_component_read(component,
 	    WCD937X_DIGITAL_EFUSE_REG_17) > 0x09) {
 		snd_soc_component_update_bits(component, WCD937X_SLEEP_CTL,
 				0x0E, val);
@@ -198,11 +198,11 @@ static int wcd937x_init_reg(struct snd_soc_component *component)
 	snd_soc_component_update_bits(component, WCD937X_MICB3_TEST_CTL_2,
 				      0x38, 0x00);
 	/* Set Bandgap Fine Adjustment to +5mV for Tanggu SMIC part */
-	if (snd_soc_component_read32(component, WCD937X_DIGITAL_EFUSE_REG_16)
+	if (snd_soc_component_read(component, WCD937X_DIGITAL_EFUSE_REG_16)
 	    == 0x01) {
 		snd_soc_component_update_bits(component,
 				WCD937X_BIAS_VBG_FINE_ADJ, 0xF0, 0xB0);
-	} else if (snd_soc_component_read32(component,
+	} else if (snd_soc_component_read(component,
 		WCD937X_DIGITAL_EFUSE_REG_16) == 0x02) {
 		snd_soc_component_update_bits(component,
 				WCD937X_HPH_NEW_INT_RDAC_HD2_CTL_L, 0x1F, 0x04);
@@ -509,9 +509,9 @@ static int wcd937x_codec_hphl_dac_event(struct snd_soc_dapm_widget *w,
 		set_bit(HPH_COMP_DELAY, &wcd937x->status_mask);
 		break;
 	case SND_SOC_DAPM_POST_PMU:
-		if ((snd_soc_component_read32(component,
+		if ((snd_soc_component_read(component,
 		   WCD937X_DIGITAL_EFUSE_REG_16) == 0x02) &&
-		   ((snd_soc_component_read32(component,
+		   ((snd_soc_component_read(component,
 			WCD937X_ANA_HPH) & 0x0C) == 0x0C))
 			snd_soc_component_update_bits(component,
 			WCD937X_RX_BIAS_HPH_LOWPOWER, 0xF0, 0x90);
@@ -556,9 +556,9 @@ static int wcd937x_codec_hphl_dac_event(struct snd_soc_dapm_widget *w,
 				WCD937X_HPH_NEW_INT_HPH_TIMER1, 0x02, 0x00);
 		break;
 	case SND_SOC_DAPM_POST_PMD:
-		if ((snd_soc_component_read32(component,
+		if ((snd_soc_component_read(component,
 		   WCD937X_DIGITAL_EFUSE_REG_16) == 0x02) &&
-		   ((snd_soc_component_read32(component,
+		   ((snd_soc_component_read(component,
 			WCD937X_ANA_HPH) & 0x0C) == 0x0C))
 			snd_soc_component_update_bits(component,
 			WCD937X_RX_BIAS_HPH_LOWPOWER, 0xF0, 0x80);
@@ -595,9 +595,9 @@ static int wcd937x_codec_hphr_dac_event(struct snd_soc_dapm_widget *w,
 		set_bit(HPH_COMP_DELAY, &wcd937x->status_mask);
 		break;
 	case SND_SOC_DAPM_POST_PMU:
-		if ((snd_soc_component_read32(component,
+		if ((snd_soc_component_read(component,
 		   WCD937X_DIGITAL_EFUSE_REG_16) == 0x02) &&
-		   ((snd_soc_component_read32(component,
+		   ((snd_soc_component_read(component,
 			WCD937X_ANA_HPH) & 0x0C) == 0x0C))
 			snd_soc_component_update_bits(component,
 			WCD937X_RX_BIAS_HPH_LOWPOWER, 0xF0, 0x90);
@@ -642,9 +642,9 @@ static int wcd937x_codec_hphr_dac_event(struct snd_soc_dapm_widget *w,
 				WCD937X_HPH_NEW_INT_HPH_TIMER1, 0x02, 0x00);
 		break;
 	case SND_SOC_DAPM_POST_PMD:
-		if ((snd_soc_component_read32(component,
+		if ((snd_soc_component_read(component,
 		   WCD937X_DIGITAL_EFUSE_REG_16) == 0x02) &&
-		   ((snd_soc_component_read32(component,
+		   ((snd_soc_component_read(component,
 			WCD937X_ANA_HPH) & 0x0C) == 0x0C))
 			snd_soc_component_update_bits(component,
 			WCD937X_RX_BIAS_HPH_LOWPOWER, 0xF0, 0x80);

@@ -263,10 +263,10 @@ static inline int q6asm_get_flag_from_token(union asm_token_struct *asm_token,
 #define OUT_BUFFER_SIZE 56
 #define IN_BUFFER_SIZE 24
 
-static struct timeval out_cold_tv;
-static struct timeval out_warm_tv;
-static struct timeval out_cont_tv;
-static struct timeval in_cont_tv;
+static struct __kernel_old_timeval out_cold_tv;
+static struct __kernel_old_timeval out_warm_tv;
+static struct __kernel_old_timeval out_cont_tv;
+static struct __kernel_old_timeval in_cont_tv;
 static long out_enable_flag;
 static long in_enable_flag;
 static struct dentry *out_dentry;
@@ -396,24 +396,13 @@ static const struct file_operations audio_input_latency_debug_fops = {
  *       API to get time in nano secs and then converts
  *       it to timeval format
  *
- * ktime_get [nsec]-> ktime_to_timespec [sec,nsec]-> timeval[sec,usec]
+ * ktime_get [nsec] -> timeval [sec,usec]
  *
  * Returns struct timeval
 */
-static struct timeval get_monotonic_timeval(void)
+static struct __kernel_old_timeval get_monotonic_timeval(void)
 {
-	static struct timeval out_tval;
-
-	/* Get time from monotonic clock in nanoseconds */
-	ktime_t kTimeNsec = ktime_get();
-
-	/* Convert it to timespec format and later to timeval as expected by audio HAL */
-	struct timespec temp_tspec = ktime_to_timespec(kTimeNsec);
-
-	/* Time returned above is in sec,nanosec format, needs to convert to sec,microsec */
-	out_tval.tv_usec = temp_tspec.tv_nsec/1000;
-	out_tval.tv_sec = temp_tspec.tv_sec;
-	return out_tval;
+	return ns_to_kernel_old_timeval(ktime_get());
 }
 
 static void config_debug_fs_write_cb(void)
@@ -2148,6 +2137,7 @@ static int32_t q6asm_callback(struct apr_client_data *data, void *priv)
 					data->payload_size))
 					break;
 			}
+			fallthrough;
 		case ASM_SESSION_CMD_PAUSE:
 		case ASM_SESSION_CMD_SUSPEND:
 		case ASM_DATA_CMD_EOS:
@@ -2167,6 +2157,7 @@ static int32_t q6asm_callback(struct apr_client_data *data, void *priv)
 				&(session[session_id].session_lock), flags);
 			return ret;
 		}
+		fallthrough;
 		case ASM_SESSION_CMD_SET_MTMX_STRTR_PARAMS_V2:
 		case ASM_STREAM_CMD_OPEN_READ_V3:
 		case ASM_STREAM_CMD_OPEN_WRITE_V3:

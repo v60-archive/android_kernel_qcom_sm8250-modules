@@ -987,7 +987,7 @@ static int rx_macro_set_prim_interpolator_rate(struct snd_soc_dai *dai,
 					BOLERO_CDC_RX_IIR_INP_MUX_IIR0_MIX_CFG0
 					+ 4 * k;
 					iir_mux_cfg_val =
-					snd_soc_component_read32(component,
+					snd_soc_component_read(component,
 						iir_mux_cfg) & 0x1F;
 
 					if (iir_mux_cfg_val == int_1_mix1_inp
@@ -1013,7 +1013,7 @@ static int rx_macro_set_prim_interpolator_rate(struct snd_soc_dai *dai,
 					BOLERO_CDC_RX_IIR_INP_MUX_IIR1_MIX_CFG0
 					+ 4 * k;
 					iir_mux_cfg_val =
-					snd_soc_component_read32(
+					snd_soc_component_read(
 					component, iir_mux_cfg) & 0x1F;
 
 					if (iir_mux_cfg_val == int_1_mix1_inp

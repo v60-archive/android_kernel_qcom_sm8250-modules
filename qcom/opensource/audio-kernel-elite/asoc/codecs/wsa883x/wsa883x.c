@@ -523,11 +523,11 @@ static irqreturn_t wsa883x_pa_on_err_handle_irq(int irq, void *data)
 	if (!component)
 		return IRQ_NONE;
 
-	pa_fsm_sta = (snd_soc_component_read32(component, WSA883X_PA_FSM_STA)
+	pa_fsm_sta = (snd_soc_component_read(component, WSA883X_PA_FSM_STA)
 			& 0x70);
 
 	if (pa_fsm_sta)
-		pa_fsm_err = snd_soc_component_read32(component,
+		pa_fsm_err = snd_soc_component_read(component,
 						WSA883X_PA_FSM_ERR_COND);
 	pr_err_ratelimited("%s: irq: %d, pa_fsm_sta: %d, pa_fsm_err: %d\n",
 		__func__, irq, pa_fsm_sta, pa_fsm_err);
