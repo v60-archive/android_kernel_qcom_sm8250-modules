@@ -3434,7 +3434,7 @@ enum tfa98xx_error tfa_set_calibration_values(struct tfa_device *tfa)
 	case 0x78:
 		snprintf(reg_state, 50, "%s, IPM %d", reg_state,
 			tfa_get_bf(tfa, TFA9878_BF_IPM));
-		// FALL-THROUGH
+		fallthrough;
 	case 0x74:
 		snprintf(reg_state, 50, "%s, LPM1MODE %d", reg_state,
 			TFA7478_GET_BF(tfa, LPM1MODE));

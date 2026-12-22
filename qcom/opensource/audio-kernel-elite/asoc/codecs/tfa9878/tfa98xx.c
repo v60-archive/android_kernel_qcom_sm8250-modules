@@ -3306,7 +3306,7 @@ tfa98xx_container_loaded(const struct firmware *cont, void *context)
 
 #if defined(TFA_DBGFS_CHECK_MTPEX)
 #if KERNEL_VERSION(4, 18, 0) <= LINUX_VERSION_CODE
-	value = snd_soc_component_read32(tfa98xx->component,
+	value = snd_soc_component_read(tfa98xx->component,
 		TFA98XX_KEY2_PROTECTED_MTP0);
 #else
 	value = snd_soc_read(tfa98xx->codec, TFA98XX_KEY2_PROTECTED_MTP0);
@@ -3378,7 +3378,7 @@ static int tfa98xx_load_container(struct tfa98xx *tfa98xx)
 	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_PENDING;
 	mutex_unlock(&probe_lock);
 
-	return request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+	return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
 		fw_name, tfa98xx->dev, GFP_KERNEL,
 		tfa98xx, tfa98xx_container_loaded);
 }
@@ -3505,39 +3505,39 @@ static void tfa98xx_monitor(struct work_struct *work)
 		// temporal debugging
 		mutex_lock(&tfa98xx->dsp_lock);
 #if KERNEL_VERSION(4, 18, 0) <= LINUX_VERSION_CODE
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_SYS_CONTROL0);
 		pr_debug("[%d] SYS_CONTROL0: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_SYS_CONTROL1);
 		pr_debug("[%d] SYS_CONTROL1: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_SYS_CONTROL2);
 		pr_debug("[%d] SYS_CONTROL2: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_CLOCK_CONTROL);
 		pr_debug("[%d] CLOCK_CONTROL: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_STATUS_FLAGS0);
 		pr_debug("[%d] STATUS_FLAG0: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_STATUS_FLAGS1);
 		pr_debug("[%d] STATUS_FLAG1: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_STATUS_FLAGS3);
 		pr_debug("[%d] STATUS_FLAG3: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_STATUS_FLAGS4);
 		pr_debug("[%d] STATUS_FLAG4: 0x%04x\n",
 			active_handle, val);
-		val = snd_soc_component_read32(tfa98xx->component,
+		val = snd_soc_component_read(tfa98xx->component,
 			TFA98XX_TDM_CONFIG0);
 		pr_debug("[%d] TDM_CONFIG0: 0x%04x\n",
 			active_handle, val);
@@ -4248,10 +4248,10 @@ static struct snd_soc_dai_driver tfa98xx_dai[] = {
 			.formats = TFA98XX_FORMATS,
 		},
 		.ops = &tfa98xx_dai_ops,
-		.symmetric_rates = 1,
+		.symmetric_rate = 1,
 #if KERNEL_VERSION(3, 14, 0) <= LINUX_VERSION_CODE
 		.symmetric_channels = 1,
-		.symmetric_samplebits = 0,
+		.symmetric_sample_bits = 0,
 #endif
 	},
 };
@@ -4872,7 +4872,7 @@ static int tfa98xx_i2c_probe(struct i2c_client *i2c,
 	return 0;
 }
 
-static int tfa98xx_i2c_remove(struct i2c_client *i2c)
+static void tfa98xx_i2c_remove(struct i2c_client *i2c)
 {
 	struct tfa98xx *tfa98xx = i2c_get_clientdata(i2c);
 
@@ -4899,11 +4899,6 @@ static int tfa98xx_i2c_remove(struct i2c_client *i2c)
 	snd_soc_unregister_codec(&i2c->dev);
 #endif
 
-	if (gpio_is_valid(tfa98xx->irq_gpio))
-		devm_gpio_free(&i2c->dev, tfa98xx->irq_gpio);
-	if (gpio_is_valid(tfa98xx->reset_gpio))
-		devm_gpio_free(&i2c->dev, tfa98xx->reset_gpio);
-
 	mutex_lock(&tfa98xx_mutex);
 	list_del(&tfa98xx->list);
 	tfa98xx_device_count--;
@@ -4912,8 +4907,6 @@ static int tfa98xx_i2c_remove(struct i2c_client *i2c)
 		tfa98xx_container = NULL;
 	}
 	mutex_unlock(&tfa98xx_mutex);
-
-	return 0;
 }
 
 static const struct i2c_device_id tfa98xx_i2c_id[] = {
