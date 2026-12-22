@@ -79,9 +79,6 @@ static void es9218p_initialize_registers(unsigned int ess_mode);
 static int es9218_sabre_cfg_custom_filter(void);
 
 
-#ifdef CONFIG_MACH_KONA_TIMELM
-extern int lge_get_board_rev_no_for_dlkm(void);
-#endif /* CONFIG_MACH_KONA_TIMELM */
 
 #ifdef CONFIG_SND_SOC_LGE_ESS_DIGITAL_FILTER
 static int get_fade_count_define(void);
@@ -4119,15 +4116,6 @@ static int es9218_populate_get_pdata(struct device *dev,
         pdata->is_es9219c = false;
     }
     pr_info("%s: HIFI Dac is es9219 [%d]\n", __func__, pdata->is_es9219c);
-
-    // for use MCLK ( clk_source = 1 )
-#if defined(CONFIG_MACH_KONA_TIMELM)
-    if (lge_get_board_rev_no_for_dlkm() < 9)
-    {
-        clk_source = 1;
-        pr_info("%s: HW Revision is [%d] , clk_source = %d \n", __func__, lge_get_board_rev_no_for_dlkm(), clk_source);
-    }
-#endif
 
     if (pdata->is_es9219c && clk_source == 1) {
         hifi_ext_mclk = clk_get(dev, "hifi_mclk");

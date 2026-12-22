@@ -167,9 +167,6 @@ static int _tfa98xx_stop(struct tfa98xx *tfa98xx);
 static enum tfa98xx_error tfa98xx_read_battery_temp(short *value);
 #endif
 
-#ifdef CONFIG_MACH_KONA_TIMELM
-extern int lge_get_board_rev_no_for_dlkm(void);
-#endif /* CONFIG_MACH_LGE */
 
 struct tfa98xx_rate {
 	unsigned int rate;
@@ -4297,13 +4294,6 @@ static int tfa98xx_probe(struct snd_soc_codec *codec)
 
 #if KERNEL_VERSION(4, 18, 0) <= LINUX_VERSION_CODE
 	snd_soc_component_init_regmap(component, tfa98xx->regmap);
-#endif
-
-#if defined(CONFIG_MACH_KONA_TIMELM)
-    if (lge_get_board_rev_no_for_dlkm() <= 7)
-        fw_name = "tfa98xx_reva.cnt";
-
-    dev_info(component->dev, "use cnt file rev_no %d, fw_name %s\n", lge_get_board_rev_no_for_dlkm(), fw_name);
 #endif
 
 	ret = tfa98xx_load_container(tfa98xx);
