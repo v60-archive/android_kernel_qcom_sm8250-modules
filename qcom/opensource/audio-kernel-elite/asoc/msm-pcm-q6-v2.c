@@ -35,6 +35,7 @@
 #include <dsp/q6audio-v2.h>
 #include <dsp/q6core.h>
 #include <dsp/q6asm-v2.h>
+#include <asoc/msm-soc-component-ops.h>
 #ifdef CONFIG_MSM_BOOT_STATS
 #include <soc/qcom/boot_stats.h>
 #endif
@@ -1630,6 +1631,8 @@ static const struct snd_pcm_ops msm_pcm_ops = {
 	.pointer        = msm_pcm_pointer,
 	.mmap		= msm_pcm_mmap,
 };
+
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_pcm_ops)
 
 static int msm_pcm_adsp_stream_cmd_put(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
@@ -3746,7 +3749,8 @@ static int msm_pcm_add_controls(struct snd_soc_pcm_runtime *rtd)
 	return ret;
 }
 
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -3796,42 +3800,23 @@ static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
 	return ret;
 }
 
-#if IS_ENABLED(CONFIG_AUDIO_QGKI)
-static snd_pcm_sframes_t msm_pcm_delay_blk(struct snd_pcm_substream *substream,
-		struct snd_soc_dai *dai)
-{
-	struct snd_pcm_runtime *runtime = substream->runtime;
-	struct msm_audio *prtd = runtime->private_data;
-	struct audio_client *ac = prtd->audio_client;
-	snd_pcm_sframes_t frames;
-	int ret;
-
-	ret = q6asm_get_path_delay(prtd->audio_client);
-	if (ret) {
-		pr_err("%s: get_path_delay failed, ret=%d\n", __func__, ret);
-		return 0;
-	}
-
-	/* convert microseconds to frames */
-	frames = ac->path_delay / 1000 * runtime->rate / 1000;
-
-	/* also convert the remainder from the initial division */
-	frames += ac->path_delay % 1000 * runtime->rate / 1000000;
-
-	/* overcompensate for the loss of precision (empirical) */
-	frames += 2;
-
-	return frames;
-}
-#endif /* CONFIG_AUDIO_QGKI */
 
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_ops,
-	.pcm_new	= msm_asoc_pcm_new,
+	.open = msm_pcm_ops_open,
+	.copy_user = msm_pcm_ops_copy_user,
+	.hw_params = msm_pcm_ops_hw_params,
+	.close = msm_pcm_ops_close,
+	.ioctl = msm_pcm_ops_ioctl,
 #if IS_ENABLED(CONFIG_AUDIO_QGKI)
-	.delay_blk      = msm_pcm_delay_blk,
+	.compat_ioctl = msm_pcm_ops_compat_ioctl,
 #endif /* CONFIG_AUDIO_QGKI */
+	.prepare = msm_pcm_ops_prepare,
+	.trigger = msm_pcm_ops_trigger,
+	.pointer = msm_pcm_ops_pointer,
+	.mmap = msm_pcm_ops_mmap,
+	.pcm_construct	= msm_asoc_pcm_new,
 };
 
 static int msm_pcm_probe(struct platform_device *pdev)

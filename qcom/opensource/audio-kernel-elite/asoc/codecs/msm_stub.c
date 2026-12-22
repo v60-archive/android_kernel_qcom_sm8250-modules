@@ -38,6 +38,7 @@ static struct snd_soc_dai_driver msm_stub_dais[] = {
 };
 
 static const struct snd_soc_component_driver soc_msm_stub = {
+	.legacy_dai_naming = 1,
 	.name = DRV_NAME,
 };
 

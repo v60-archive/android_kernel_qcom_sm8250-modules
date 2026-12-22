@@ -14,6 +14,7 @@
 #include <sound/pcm.h>
 #include <dsp/q6afe-v2.h>
 #include <dsp/q6voice.h>
+#include <asoc/msm-soc-component-ops.h>
 
 #include "msm-pcm-q6-v2.h"
 #include "msm-pcm-routing-v2.h"
@@ -529,7 +530,10 @@ static const struct snd_pcm_ops msm_pcm_ops = {
 	.pointer        = msm_pcm_pointer,
 };
 
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_pcm_ops)
+
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -540,9 +544,16 @@ static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
 }
 
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_ops,
-	.pcm_new	= msm_asoc_pcm_new,
+	.open = msm_pcm_ops_open,
+	.copy_user = msm_pcm_ops_copy_user,
+	.hw_params = msm_pcm_ops_hw_params,
+	.close = msm_pcm_ops_close,
+	.prepare = msm_pcm_ops_prepare,
+	.trigger = msm_pcm_ops_trigger,
+	.pointer = msm_pcm_ops_pointer,
+	.pcm_construct	= msm_asoc_pcm_new,
 	.probe		= msm_pcm_dtmf_probe,
 };
 

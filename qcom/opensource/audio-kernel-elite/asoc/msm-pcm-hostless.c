@@ -10,6 +10,7 @@
 #include <sound/core.h>
 #include <sound/soc.h>
 #include <sound/pcm.h>
+#include <asoc/msm-soc-component-ops.h>
 
 #define DRV_NAME "msm-pcm-hostless"
 
@@ -28,9 +29,12 @@ static const struct snd_pcm_ops msm_pcm_hostless_ops = {
 	.prepare = msm_pcm_hostless_prepare
 };
 
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_pcm_hostless_ops)
+
 static struct snd_soc_component_driver msm_soc_hostless_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_hostless_ops,
+	.prepare = msm_pcm_hostless_ops_prepare,
 };
 
 static int msm_pcm_hostless_probe(struct platform_device *pdev)

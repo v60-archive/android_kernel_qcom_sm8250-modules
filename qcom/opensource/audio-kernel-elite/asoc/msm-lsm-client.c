@@ -13,6 +13,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/of.h>
 #include <linux/freezer.h>
+#include <linux/compat.h>
 #include <sound/core.h>
 #include <sound/soc.h>
 #include <sound/soc-dapm.h>
@@ -24,6 +25,7 @@
 #include <sound/pcm_params.h>
 #include <dsp/msm_audio_ion.h>
 #include <dsp/q6lsm.h>
+#include <asoc/msm-soc-component-ops.h>
 #include "msm-pcm-routing-v2.h"
 
 #define DRV_NAME "msm-lsm-client"
@@ -1959,7 +1961,7 @@ static int msm_lsm_ioctl_compat(struct snd_pcm_substream *substream,
 	int err = 0;
 	u32 size = 0;
 
-	if (PCM_RUNTIME_CHECK(substream))
+	if (snd_BUG_ON(!substream || !substream->runtime))
 		return -ENXIO;
 
 	if (!substream || !substream->private_data) {
@@ -3598,7 +3600,10 @@ static const struct snd_pcm_ops msm_lsm_ops = {
 	.pointer        = msm_lsm_pcm_pointer,
 };
 
-static int msm_asoc_lsm_new(struct snd_soc_pcm_runtime *rtd)
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_lsm_ops)
+
+static int msm_asoc_lsm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -3621,9 +3626,19 @@ static int msm_asoc_lsm_probe(struct snd_soc_component *component)
 }
 
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_lsm_ops,
-	.pcm_new	= msm_asoc_lsm_new,
+	.open = msm_lsm_ops_open,
+	.close = msm_lsm_ops_close,
+	.ioctl = msm_lsm_ops_ioctl,
+	.prepare = msm_lsm_ops_prepare,
+#if IS_ENABLED(CONFIG_AUDIO_QGKI)
+	.compat_ioctl = msm_lsm_ops_compat_ioctl,
+#endif /* CONFIG_AUDIO_QGKI */
+	.hw_params = msm_lsm_ops_hw_params,
+	.copy_user = msm_lsm_ops_copy_user,
+	.pointer = msm_lsm_ops_pointer,
+	.pcm_construct	= msm_asoc_lsm_new,
 	.probe		= msm_asoc_lsm_probe,
 };
 

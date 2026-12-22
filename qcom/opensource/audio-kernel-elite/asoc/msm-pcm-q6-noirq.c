@@ -30,6 +30,7 @@
 #include <audio/sound/devdep_params.h>
 #include <dsp/msm_audio_ion.h>
 #include <dsp/q6audio-v2.h>
+#include <asoc/msm-soc-component-ops.h>
 
 #include "msm-pcm-q6-v2.h"
 #include "msm-pcm-routing-v2.h"
@@ -1357,7 +1358,8 @@ static int msm_pcm_add_hwdep_dev(struct snd_soc_pcm_runtime *runtime)
 }
 #endif /* CONFIG_AUDIO_GKI */
 
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	struct snd_pcm *pcm = rtd->pcm;
@@ -1417,10 +1419,24 @@ static const struct snd_pcm_ops msm_pcm_ops = {
 	.close          = msm_pcm_close,
 };
 
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_pcm_ops)
+
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_ops,
-	.pcm_new	= msm_asoc_pcm_new,
+	.open = msm_pcm_ops_open,
+	.prepare = msm_pcm_ops_prepare,
+	.copy_user = msm_pcm_ops_copy_user,
+	.hw_params = msm_pcm_ops_hw_params,
+	.ioctl = msm_pcm_ops_ioctl,
+#if IS_ENABLED(CONFIG_COMPAT) && IS_ENABLED(CONFIG_AUDIO_QGKI)
+	.compat_ioctl = msm_pcm_ops_compat_ioctl,
+#endif
+	.trigger = msm_pcm_ops_trigger,
+	.pointer = msm_pcm_ops_pointer,
+	.mmap = msm_pcm_ops_mmap,
+	.close = msm_pcm_ops_close,
+	.pcm_construct	= msm_asoc_pcm_new,
 };
 
 static int msm_pcm_probe(struct platform_device *pdev)

@@ -34134,6 +34134,7 @@ void msm_routing_pcm_free(struct snd_pcm *pcm)
 }
 
 static struct snd_soc_component_driver msm_soc_routing_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
 	.ops		= &msm_routing_pcm_ops,
 	.probe		= msm_routing_probe,

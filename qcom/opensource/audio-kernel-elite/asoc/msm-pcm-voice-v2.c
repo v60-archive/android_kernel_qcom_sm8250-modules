@@ -19,6 +19,7 @@
 #include <asm/dma.h>
 #include <linux/of_device.h>
 #include <dsp/q6voice.h>
+#include <asoc/msm-soc-component-ops.h>
 
 #include "msm-pcm-voice-v2.h"
 
@@ -747,8 +748,11 @@ static const struct snd_pcm_ops msm_pcm_ops = {
 #endif /* CONFIG_AUDIO_QGKI */
 };
 
+DEFINE_MSM_PCM_COMPONENT_OPS(msm_pcm_ops)
 
-static int msm_asoc_pcm_new(struct snd_soc_pcm_runtime *rtd)
+
+static int msm_asoc_pcm_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_card *card = rtd->card->snd_card;
 	int ret = 0;
@@ -768,9 +772,18 @@ static int msm_pcm_voice_probe(struct snd_soc_component *component)
 }
 
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
-	.ops		= &msm_pcm_ops,
-	.pcm_new	= msm_asoc_pcm_new,
+	.open = msm_pcm_ops_open,
+	.hw_params = msm_pcm_ops_hw_params,
+	.close = msm_pcm_ops_close,
+	.prepare = msm_pcm_ops_prepare,
+	.trigger = msm_pcm_ops_trigger,
+	.ioctl = msm_pcm_ops_ioctl,
+#if IS_ENABLED(CONFIG_AUDIO_QGKI)
+	.compat_ioctl = msm_pcm_ops_compat_ioctl,
+#endif /* CONFIG_AUDIO_QGKI */
+	.pcm_construct	= msm_asoc_pcm_new,
 	.probe		= msm_pcm_voice_probe,
 };
 

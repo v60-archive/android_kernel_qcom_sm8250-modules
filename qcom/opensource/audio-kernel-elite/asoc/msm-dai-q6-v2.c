@@ -2733,6 +2733,7 @@ static struct snd_soc_dai_driver msm_dai_q6_spdif_spdif_tx_dai[] = {
 };
 
 static const struct snd_soc_component_driver msm_dai_spdif_q6_component = {
+	.legacy_dai_naming = 1,
 	.name		= "msm-dai-q6-spdif",
 };
 
@@ -3325,7 +3326,7 @@ static int msm_dai_q6_set_channel_map(struct snd_soc_dai *dai,
 }
 
 static int msm_dai_q6_spk_digital_mute(struct snd_soc_dai *dai,
-				       int mute)
+				       int mute, int stream)
 {
 	int port_id = dai->id;
 	struct msm_dai_q6_dai_data *dai_data = dev_get_drvdata(dai->dev);
@@ -3350,7 +3351,8 @@ static struct snd_soc_dai_ops msm_dai_slimbus_0_rx_ops = {
 	.shutdown	= msm_dai_q6_shutdown,
 	.set_fmt	= msm_dai_q6_set_fmt,
 	.set_channel_map = msm_dai_q6_set_channel_map,
-	.digital_mute = msm_dai_q6_spk_digital_mute,
+	.mute_stream = msm_dai_q6_spk_digital_mute,
+	.no_capture_mute = 1,
 };
 
 static int msm_dai_q6_cal_info_put(struct snd_kcontrol *kcontrol,
@@ -7154,6 +7156,7 @@ rtn:
 }
 
 static const struct snd_soc_component_driver msm_q6_mi2s_dai_component = {
+	.legacy_dai_naming = 1,
 	.name		= "msm-dai-q6-mi2s",
 };
 static int msm_dai_q6_mi2s_dev_probe(struct platform_device *pdev)
@@ -7766,6 +7769,7 @@ rtn:
 }
 
 static const struct snd_soc_component_driver msm_q6_meta_mi2s_dai_component = {
+	.legacy_dai_naming = 1,
 	.name		= "msm-dai-q6-meta-mi2s",
 };
 
@@ -7904,6 +7908,7 @@ static int msm_dai_q6_meta_mi2s_dev_remove(struct platform_device *pdev)
 }
 
 static const struct snd_soc_component_driver msm_dai_q6_component = {
+	.legacy_dai_naming = 1,
 	.name		= "msm-dai-q6-dev",
 };
 
@@ -11682,7 +11687,7 @@ static int msm_dai_q6_tdm_prepare(struct snd_pcm_substream *substream,
 		dev_get_drvdata(dai->dev);
 	u16 group_id = dai_data->group_cfg.tdm_cfg.group_id;
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
-	int index = rtd->cpu_dai->id;
+	int index = asoc_rtd_to_cpu(rtd, 0)->id;
 	int sample_rate = dai_data->rate;
 	int group_idx = 0;
 	atomic_t *group_ref = NULL;
@@ -11807,7 +11812,7 @@ static void msm_dai_q6_tdm_shutdown(struct snd_pcm_substream *substream,
 	atomic_t *group_ref = NULL;
 	int intf_idx =  PORT_ID_TO_INTF_IDX(dai->id);
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
-	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
+	struct snd_soc_dai *cpu_dai = asoc_rtd_to_cpu(rtd, 0);
 	int index = cpu_dai->id;
 	int sample_rate = dai_data->rate;
 
@@ -15245,6 +15250,7 @@ static struct snd_soc_dai_driver msm_dai_q6_tdm_dai[] = {
 };
 
 static const struct snd_soc_component_driver msm_q6_tdm_dai_component = {
+	.legacy_dai_naming = 1,
 	.name		= "msm-dai-q6-tdm",
 };
 
@@ -15768,7 +15774,7 @@ static void msm_dai_q6_cdc_dma_shutdown(struct snd_pcm_substream *substream,
 }
 
 static int msm_dai_q6_cdc_dma_digital_mute(struct snd_soc_dai *dai,
-				       int mute)
+				       int mute, int stream)
 {
 	int port_id = dai->id;
 	struct msm_dai_q6_cdc_dma_dai_data *dai_data =
@@ -15792,7 +15798,8 @@ static struct snd_soc_dai_ops msm_dai_q6_cdc_wsa_dma_ops = {
 	.hw_params        = msm_dai_q6_cdc_dma_hw_params,
 	.shutdown         = msm_dai_q6_cdc_dma_shutdown,
 	.set_channel_map = msm_dai_q6_cdc_dma_set_channel_map,
-	.digital_mute = msm_dai_q6_cdc_dma_digital_mute,
+	.mute_stream = msm_dai_q6_cdc_dma_digital_mute,
+	.no_capture_mute = 1,
 };
 
 static struct snd_soc_dai_driver msm_dai_q6_cdc_dma_dai[] = {
@@ -16367,6 +16374,7 @@ static struct snd_soc_dai_driver msm_dai_q6_cdc_dma_dai[] = {
 };
 
 static const struct snd_soc_component_driver msm_q6_cdc_dma_dai_component = {
+	.legacy_dai_naming = 1,
 	.name = "msm-dai-cdc-dma-dev",
 };
 

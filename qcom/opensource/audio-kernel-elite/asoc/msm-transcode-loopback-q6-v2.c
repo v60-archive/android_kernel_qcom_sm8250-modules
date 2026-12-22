@@ -29,6 +29,7 @@
 #include <dsp/q6asm-v2.h>
 #include <dsp/q6audio-v2.h>
 #include <dsp/msm-audio-effects-q6-v2.h>
+#include <asoc/msm-soc-component-ops.h>
 
 #include "msm-pcm-routing-v2.h"
 #include "msm-qti-pp-config.h"
@@ -1585,7 +1586,8 @@ static int msm_transcode_add_volume_control(struct snd_soc_pcm_runtime *rtd)
 	return 0;
 }
 
-static int msm_transcode_loopback_new(struct snd_soc_pcm_runtime *rtd)
+static int msm_transcode_loopback_new(struct snd_soc_component *component,
+		struct snd_soc_pcm_runtime *rtd)
 {
 	int rc;
 
@@ -1635,6 +1637,17 @@ static struct snd_compr_ops msm_transcode_loopback_ops = {
 	.set_metadata		= msm_transcode_loopback_set_metadata,
 };
 
+DEFINE_MSM_COMPR_COMPONENT_OPS(msm_transcode_loopback_ops)
+
+static const struct snd_compress_ops msm_transcode_loopback_ops_component = {
+	.open = msm_transcode_loopback_ops_c_open,
+	.free = msm_transcode_loopback_ops_c_free,
+	.trigger = msm_transcode_loopback_ops_c_trigger,
+	.set_params = msm_transcode_loopback_ops_c_set_params,
+	.get_caps = msm_transcode_loopback_ops_c_get_caps,
+	.set_metadata = msm_transcode_loopback_ops_c_set_metadata,
+};
+
 
 static int msm_transcode_loopback_probe(struct snd_soc_component *component)
 {
@@ -1668,10 +1681,11 @@ static void msm_transcode_loopback_remove(struct snd_soc_component *component)
 }
 
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
 	.probe		= msm_transcode_loopback_probe,
-	.compr_ops	= &msm_transcode_loopback_ops,
-	.pcm_new	= msm_transcode_loopback_new,
+	.compress_ops	= &msm_transcode_loopback_ops_component,
+	.pcm_construct	= msm_transcode_loopback_new,
 	.remove		= msm_transcode_loopback_remove,
 };
 

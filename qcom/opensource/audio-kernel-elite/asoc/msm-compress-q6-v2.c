@@ -39,6 +39,7 @@
 #include <dsp/q6asm-v2.h>
 #include <dsp/q6core.h>
 #include <dsp/msm-audio-effects-q6-v2.h>
+#include <asoc/msm-soc-component-ops.h>
 #include "msm-pcm-routing-v2.h"
 #include "msm-qti-pp-config.h"
 
@@ -5747,10 +5748,30 @@ static struct snd_compr_ops msm_compr_ops = {
 	.get_codec_caps		= msm_compr_get_codec_caps,
 };
 
+DEFINE_MSM_COMPR_COMPONENT_OPS(msm_compr_ops)
+
+static const struct snd_compress_ops msm_compr_ops_component = {
+	.open = msm_compr_ops_c_open,
+	.free = msm_compr_ops_c_free,
+	.trigger = msm_compr_ops_c_trigger,
+	.pointer = msm_compr_ops_c_pointer,
+	.set_params = msm_compr_ops_c_set_params,
+	.set_metadata = msm_compr_ops_c_set_metadata,
+	.get_metadata = msm_compr_ops_c_get_metadata,
+#if IS_ENABLED(CONFIG_AUDIO_QGKI)
+	.set_next_track_param = msm_compr_ops_c_set_next_track_param,
+#endif /* CONFIG_AUDIO_QGKI */
+	.ack = msm_compr_ops_c_ack,
+	.copy = msm_compr_ops_c_copy,
+	.get_caps = msm_compr_ops_c_get_caps,
+	.get_codec_caps = msm_compr_ops_c_get_codec_caps,
+};
+
 static struct snd_soc_component_driver msm_soc_component = {
+	.legacy_dai_naming = 1,
 	.name		= DRV_NAME,
 	.probe		= msm_compr_probe,
-	.compr_ops	= &msm_compr_ops,
+	.compress_ops	= &msm_compr_ops_component,
 };
 
 static int msm_compr_dev_probe(struct platform_device *pdev)
