@@ -6718,6 +6718,27 @@ static struct snd_soc_dai_link ext_disp_be_dai_link[] = {
 	},
 };
 
+#if defined(CONFIG_SND_SOC_TFA9878)
+SND_SOC_DAILINK_DEFS(pri_mi2s_rx_tfa98xx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.0")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tfa98xx-codec.0034", "tfa98xx-aif-34"),
+			   COMP_CODEC("tfa98xx-codec.0035", "tfa98xx-aif-35")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+
+SND_SOC_DAILINK_DEFS(pri_mi2s_tx_tfa98xx,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.1")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("tfa98xx-codec.0034", "tfa98xx-aif-34"),
+			   COMP_CODEC("tfa98xx-codec.0035", "tfa98xx-aif-35")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-hostless")));
+#endif
+
+#if defined(CONFIG_SND_SOC_ES9218P)
+SND_SOC_DAILINK_DEFS(tert_mi2s_rx_es9218,
+	DAILINK_COMP_ARRAY(COMP_CPU("msm-dai-q6-mi2s.4")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("es9218-codec.0048", "es9218-hifi")),
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("msm-pcm-routing")));
+#endif
+
 static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 	{
 		.name = LPASS_BE_PRI_MI2S_RX,
@@ -6729,8 +6750,25 @@ static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 		.ops = &msm_mi2s_be_ops,
 		.ignore_suspend = 1,
 		.ignore_pmdown_time = 1,
+#if defined(CONFIG_SND_SOC_TFA9878)
+		SND_SOC_DAILINK_REG(pri_mi2s_rx_tfa98xx),
+#else
 		SND_SOC_DAILINK_REG(pri_mi2s_rx),
+#endif
 	},
+#if defined(CONFIG_SND_SOC_TFA9878)
+	{
+		.name = LPASS_BE_PRI_MI2S_TX,
+		.stream_name = "Primary MI2S Capture",
+		.dpcm_capture = 1,
+		.id = MSM_BACKEND_DAI_PRI_MI2S_TX,
+		.be_hw_params_fixup = msm_be_hw_params_fixup,
+		.ops = &msm_mi2s_be_ops,
+		.no_host_mode = SND_SOC_DAI_LINK_NO_HOST,
+		.ignore_suspend = 1,
+		SND_SOC_DAILINK_REG(pri_mi2s_tx_tfa98xx),
+	},
+#else
 	{
 		.name = LPASS_BE_PRI_MI2S_TX,
 		.stream_name = "Primary MI2S Capture",
@@ -6742,6 +6780,7 @@ static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(pri_mi2s_tx),
 	},
+#endif
 	{
 		.name = LPASS_BE_SEC_MI2S_RX,
 		.stream_name = "Secondary MI2S Playback",
@@ -6775,7 +6814,11 @@ static struct snd_soc_dai_link msm_mi2s_be_dai_links[] = {
 		.ops = &msm_mi2s_be_ops,
 		.ignore_suspend = 1,
 		.ignore_pmdown_time = 1,
+#if defined(CONFIG_SND_SOC_ES9218P)
+		SND_SOC_DAILINK_REG(tert_mi2s_rx_es9218),
+#else
 		SND_SOC_DAILINK_REG(tert_mi2s_rx),
+#endif
 	},
 	{
 		.name = LPASS_BE_TERT_MI2S_TX,
