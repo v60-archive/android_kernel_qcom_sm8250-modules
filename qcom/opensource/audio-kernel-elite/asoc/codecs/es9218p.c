@@ -2599,10 +2599,7 @@ static int __es9218_sabre_headphone_off(void)
         es9218_reset_gpio_L();
     }
     else{
-        if ( es9218_power_state != ESS_PS_BYPASS ||
-            es9218_power_state != ESS_PS_IDLE) {
-            es9218p_sabre_hifi2lpb(); // if power state indicates chip is in HiFi mode, move to Low Power Bypass
-        }
+        es9218p_sabre_hifi2lpb();
     }
 #else
     if ( es9218_power_state != ESS_PS_BYPASS ||
@@ -4230,7 +4227,7 @@ static int es9218_pcm_hw_params(struct snd_pcm_substream *substream,
     return ret;
 }
 
-static int es9218_mute(struct snd_soc_dai *dai, int mute)
+static int es9218_mute(struct snd_soc_dai *dai, int mute, int stream)
 {
     //struct snd_soc_component *component = dai->codec;
     //struct es9218_priv *priv = component->control_data;
@@ -4416,7 +4413,8 @@ static int es9218_hw_free(struct snd_pcm_substream *substream,
 
 static const struct snd_soc_dai_ops es9218_dai_ops = {
     .hw_params      = es9218_pcm_hw_params,  //soc_dai_hw_params
-    .digital_mute   = es9218_mute,
+    .mute_stream    = es9218_mute,
+    .no_capture_mute = 1,
     .set_fmt        = es9218_set_dai_fmt,
     .set_sysclk     = es9218_set_dai_sysclk,
     .startup        = es9218_startup,
@@ -4647,7 +4645,7 @@ ear_dbg_gpio_request_error:
 
 }
 
-static int es9218_remove(struct i2c_client *client)
+static void es9218_remove(struct i2c_client *client)
 {
 #ifdef USE_CONTROL_EXTERNAL_LDO_FOR_DVDD
     struct es9218_data  *pdata;
@@ -4657,7 +4655,6 @@ static int es9218_remove(struct i2c_client *client)
 #endif
     snd_soc_unregister_component(&client->dev);
     mutex_destroy(&g_es9218_priv->power_lock);
-    return 0;
 }
 
 static struct of_device_id es9218_match_table[] = {
