@@ -538,6 +538,7 @@ static int cam_ife_match_vc_dt_pair(int32_t *vc, uint32_t *dt,
 		if (vc[1] != cid_data->vc1 ||
 			dt[1] != cid_data->dt1)
 			return -EINVAL;
+		fallthrough;
 	case 1:
 		if (vc[0] != cid_data->vc ||
 			dt[0] != cid_data->dt)
@@ -1182,7 +1183,7 @@ int cam_ife_csid_path_reserve(struct cam_ife_csid_hw *csid_hw,
 	/* CSID  CSI2 v2.0 supports 31 vc */
 	if (reserve->sync_mode >= CAM_ISP_HW_SYNC_MAX) {
 		CAM_ERR(CAM_ISP, "CSID: %d Sync Mode: %d",
-			reserve->sync_mode);
+			csid_hw->hw_intf->hw_idx, reserve->sync_mode);
 		return -EINVAL;
 	}
 
@@ -1191,7 +1192,7 @@ int cam_ife_csid_path_reserve(struct cam_ife_csid_hw *csid_hw,
 			reserve->in_port->vc[i] > 0x1f) {
 			CAM_ERR(CAM_ISP, "CSID:%d Invalid vc:%d dt %d",
 				csid_hw->hw_intf->hw_idx,
-				reserve->in_port->vc, reserve->in_port->dt);
+				reserve->in_port->vc[i], reserve->in_port->dt[i]);
 			rc = -EINVAL;
 			goto end;
 		}
@@ -1432,7 +1433,7 @@ static int cam_ife_csid_enable_hw(struct cam_ife_csid_hw  *csid_hw)
 	rc = cam_soc_util_get_clk_level(soc_info, csid_hw->clk_rate,
 		soc_info->src_clk_idx, &clk_lvl);
 	if (rc) {
-		CAM_ERR(CAM_ISP, "Failed to get clk level for rate %d",
+		CAM_ERR(CAM_ISP, "Failed to get clk level for rate %llu",
 			csid_hw->clk_rate);
 		goto err;
 	}
@@ -3472,7 +3473,7 @@ static int cam_ife_csid_get_time_stamp(
 	 * this enables uniform timestamp comparision between cameras
 	 */
 	if (qtime_to_boottime == 0) {
-		get_monotonic_boottime64(&ts);
+		ktime_get_boottime_ts64(&ts);
 		qtime_to_boottime =
 			(int64_t)((ts.tv_sec * 1000000000) + ts.tv_nsec) -
 			(int64_t)time_stamp->time_stamp_val;
@@ -3766,7 +3767,7 @@ static int cam_ife_csid_reset_regs(
 				rem_jiffies);
 			goto end;
 		}
-		CAM_ERR(CAM_ISP, "CSID:%d csid_reset %s fail rc = %d",
+		CAM_ERR(CAM_ISP, "CSID:%d csid_reset %s fail rc = %lu",
 			csid_hw->hw_intf->hw_idx, reset_hw ? "hw" : "sw",
 			rem_jiffies);
 		rc = -ETIMEDOUT;

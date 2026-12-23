@@ -291,13 +291,13 @@ int hfi_cmd_ubwc_config(uint32_t *ubwc_cfg, bool disable_ubwc_comp)
 	dbg_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	dbg_prop->num_prop = 1;
 	dbg_prop->prop_data[0] = HFI_PROP_SYS_UBWC_CFG;
-	dbg_prop->prop_data[1] = ubwc_cfg[0];
+	dbg_prop->prop_data_flex[1] = ubwc_cfg[0];
 	if (disable_ubwc_comp) {
 		ubwc_cfg[1] &= ~CAM_ICP_UBWC_COMP_EN;
 		CAM_DBG(CAM_ICP, "UBWC comp force disable, val= 0x%x",
 			ubwc_cfg[1]);
 	}
-	dbg_prop->prop_data[2] = ubwc_cfg[1];
+	dbg_prop->prop_data_flex[2] = ubwc_cfg[1];
 
 	hfi_write_cmd(prop);
 	kfree(prop);
@@ -329,10 +329,10 @@ int hfi_cmd_ubwc_config_ext(uint32_t *ubwc_ipe_cfg,
 	dbg_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	dbg_prop->num_prop = 1;
 	dbg_prop->prop_data[0] = HFI_PROPERTY_SYS_UBWC_CONFIG_EX;
-	dbg_prop->prop_data[1] = ubwc_bps_cfg[0];
-	dbg_prop->prop_data[2] = ubwc_bps_cfg[1];
-	dbg_prop->prop_data[3] = ubwc_ipe_cfg[0];
-	dbg_prop->prop_data[4] = ubwc_ipe_cfg[1];
+	dbg_prop->prop_data_flex[1] = ubwc_bps_cfg[0];
+	dbg_prop->prop_data_flex[2] = ubwc_bps_cfg[1];
+	dbg_prop->prop_data_flex[3] = ubwc_ipe_cfg[0];
+	dbg_prop->prop_data_flex[4] = ubwc_ipe_cfg[1];
 
 	hfi_write_cmd(prop);
 	kfree(prop);
@@ -359,8 +359,8 @@ int hfi_enable_ipe_bps_pc(bool enable, uint32_t core_info)
 	dbg_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	dbg_prop->num_prop = 1;
 	dbg_prop->prop_data[0] = HFI_PROP_SYS_IPEBPS_PC;
-	dbg_prop->prop_data[1] = enable;
-	dbg_prop->prop_data[2] = core_info;
+	dbg_prop->prop_data_flex[1] = enable;
+	dbg_prop->prop_data_flex[2] = core_info;
 
 	hfi_write_cmd(prop);
 	kfree(prop);
@@ -398,8 +398,8 @@ int hfi_set_debug_level(u64 a5_dbg_type, uint32_t lvl)
 	dbg_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	dbg_prop->num_prop = 1;
 	dbg_prop->prop_data[0] = HFI_PROP_SYS_DEBUG_CFG;
-	dbg_prop->prop_data[1] = lvl;
-	dbg_prop->prop_data[2] = a5_dbg_type;
+	dbg_prop->prop_data_flex[1] = lvl;
+	dbg_prop->prop_data_flex[2] = a5_dbg_type;
 	hfi_write_cmd(prop);
 
 	kfree(prop);
@@ -425,18 +425,18 @@ int hfi_set_fw_dump_level(uint32_t lvl)
 	fw_dump_level_switch_prop->pkt_type = HFI_CMD_SYS_SET_PROPERTY;
 	fw_dump_level_switch_prop->num_prop = 1;
 	fw_dump_level_switch_prop->prop_data[0] = HFI_PROP_SYS_FW_DUMP_CFG;
-	fw_dump_level_switch_prop->prop_data[1] = lvl;
+	fw_dump_level_switch_prop->prop_data_flex[1] = lvl;
 
 	CAM_DBG(CAM_HFI, "prop->size = %d\n"
 			 "prop->pkt_type = %d\n"
 			 "prop->num_prop = %d\n"
 			 "prop->prop_data[0] = %d\n"
-			 "prop->prop_data[1] = %d\n",
+			 "prop->prop_data_flex[1] = %d\n",
 			 fw_dump_level_switch_prop->size,
 			 fw_dump_level_switch_prop->pkt_type,
 			 fw_dump_level_switch_prop->num_prop,
 			 fw_dump_level_switch_prop->prop_data[0],
-			 fw_dump_level_switch_prop->prop_data[1]);
+			 fw_dump_level_switch_prop->prop_data_flex[1]);
 
 	hfi_write_cmd(prop);
 	kfree(prop);
@@ -679,7 +679,7 @@ int cam_hfi_resume(struct hfi_mem_info *hfi_mem,
 	cam_io_w_mb((uint32_t)hfi_mem->io_mem2.len,
 		icp_base + HFI_REG_IO2_REGION_SIZE);
 
-	CAM_INFO(CAM_HFI, "Resume IO1 : [0x%x 0x%x] IO2 [0x%x 0x%x]",
+	CAM_INFO(CAM_HFI, "Resume IO1 : [0x%x 0x%llx] IO2 [0x%x 0x%llx]",
 		hfi_mem->io_mem.iova, hfi_mem->io_mem.len,
 		hfi_mem->io_mem2.iova, hfi_mem->io_mem2.len);
 
@@ -878,7 +878,7 @@ int cam_hfi_init(uint8_t event_driven_mode, struct hfi_mem_info *hfi_mem,
 	cam_io_w_mb((uint32_t)hfi_mem->io_mem2.len,
 		icp_base + HFI_REG_IO2_REGION_SIZE);
 
-	CAM_INFO(CAM_HFI, "Init IO1 : [0x%x 0x%x] IO2 [0x%x 0x%x]",
+	CAM_INFO(CAM_HFI, "Init IO1 : [0x%x 0x%llx] IO2 [0x%x 0x%llx]",
 		hfi_mem->io_mem.iova, hfi_mem->io_mem.len,
 		hfi_mem->io_mem2.iova, hfi_mem->io_mem2.len);
 
@@ -899,6 +899,7 @@ int cam_hfi_init(uint8_t event_driven_mode, struct hfi_mem_info *hfi_mem,
 				status);
 			fw_version = cam_io_r(icp_base + HFI_REG_FW_VERSION);
 			CAM_ERR(CAM_HFI, "fw version : [%x]", fw_version);
+			rc = -EINVAL;
 			goto regions_fail;
 		}
 		retry_cnt++;
@@ -912,6 +913,7 @@ int cam_hfi_init(uint8_t event_driven_mode, struct hfi_mem_info *hfi_mem,
 		CAM_ERR(CAM_HFI,
 			"hw version : : [%x], fw version : [%x]",
 			hw_version, fw_version);
+		rc = -ETIMEDOUT;
 		goto regions_fail;
 	}
 
@@ -952,7 +954,7 @@ void cam_hfi_deinit(void __iomem *icp_base)
 	g_hfi->cmd_q_state = false;
 	g_hfi->msg_q_state = false;
 
-	kzfree(g_hfi);
+	kfree_sensitive(g_hfi);
 	g_hfi = NULL;
 
 err:

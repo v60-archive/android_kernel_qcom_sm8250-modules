@@ -157,9 +157,9 @@ static int cam_actuator_init_subdev(struct cam_actuator_ctrl_t *a_ctrl)
 	return rc;
 }
 
-static int32_t cam_actuator_driver_i2c_probe(struct i2c_client *client,
-	const struct i2c_device_id *id)
+static int32_t cam_actuator_driver_i2c_probe(struct i2c_client *client)
 {
+	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	int32_t                         rc = 0;
 	int32_t                         i = 0;
 	struct cam_actuator_ctrl_t      *a_ctrl;
@@ -286,7 +286,7 @@ static int32_t cam_actuator_platform_remove(struct platform_device *pdev)
 	return rc;
 }
 
-static int32_t cam_actuator_driver_i2c_remove(struct i2c_client *client)
+static void cam_actuator_driver_i2c_remove(struct i2c_client *client)
 {
 	struct cam_actuator_ctrl_t      *a_ctrl =
 		i2c_get_clientdata(client);
@@ -296,7 +296,7 @@ static int32_t cam_actuator_driver_i2c_remove(struct i2c_client *client)
 	/* Handle I2C Devices */
 	if (!a_ctrl) {
 		CAM_ERR(CAM_ACTUATOR, "Actuator device is NULL");
-		return -EINVAL;
+		return;
 	}
 
 	CAM_INFO(CAM_ACTUATOR, "i2c remove invoked");
@@ -314,8 +314,6 @@ static int32_t cam_actuator_driver_i2c_remove(struct i2c_client *client)
 	a_ctrl->soc_info.soc_private = NULL;
 	v4l2_set_subdevdata(&a_ctrl->v4l2_dev_str.sd, NULL);
 	kfree(a_ctrl);
-
-	return 0;
 }
 
 static const struct of_device_id cam_actuator_driver_dt_match[] = {
@@ -435,14 +433,14 @@ static const struct i2c_device_id i2c_id[] = {
 
 static struct i2c_driver cam_actuator_driver_i2c = {
 	.id_table = i2c_id,
-	.probe  = cam_actuator_driver_i2c_probe,
+	.probe_new = cam_actuator_driver_i2c_probe,
 	.remove = cam_actuator_driver_i2c_remove,
 	.driver = {
 		.name = ACTUATOR_DRIVER_I2C,
 	},
 };
 
-static int __init cam_actuator_driver_init(void)
+int cam_actuator_driver_init(void)
 {
 	int32_t rc = 0;
 
@@ -459,13 +457,11 @@ static int __init cam_actuator_driver_init(void)
 	return rc;
 }
 
-static void __exit cam_actuator_driver_exit(void)
+void cam_actuator_driver_exit(void)
 {
 	platform_driver_unregister(&cam_actuator_platform_driver);
 	i2c_del_driver(&cam_actuator_driver_i2c);
 }
 
-module_init(cam_actuator_driver_init);
-module_exit(cam_actuator_driver_exit);
 MODULE_DESCRIPTION("cam_actuator_driver");
 MODULE_LICENSE("GPL v2");

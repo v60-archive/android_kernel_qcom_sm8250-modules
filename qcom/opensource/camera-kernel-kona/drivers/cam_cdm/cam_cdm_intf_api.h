@@ -7,6 +7,7 @@
 #define _CAM_CDM_API_H_
 
 #include <media/cam_defs.h>
+#include <linux/stddef.h>
 #include "cam_cdm_util.h"
 #include "cam_soc_util.h"
 
@@ -124,7 +125,10 @@ struct cam_cdm_bl_request {
 	uint64_t cookie;
 	enum cam_cdm_bl_cmd_addr_type type;
 	uint32_t cmd_arrary_count;
-	struct cam_cdm_bl_cmd cmd[1];
+	union {
+		struct cam_cdm_bl_cmd cmd[1];
+		__DECLARE_FLEX_ARRAY(struct cam_cdm_bl_cmd, cmd_flex);
+	};
 };
 
 /**

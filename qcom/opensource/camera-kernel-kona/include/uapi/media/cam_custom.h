@@ -149,7 +149,10 @@ struct cam_custom_in_port_info {
 	uint32_t                        custom_info1;
 	uint32_t                        custom_info2;
 	uint32_t                        num_out_res;
-	struct cam_custom_out_port_info data[1];
+	union {
+		struct cam_custom_out_port_info data[1];
+		__DECLARE_FLEX_ARRAY(struct cam_custom_out_port_info, data_flex);
+	};
 };
 
 /**

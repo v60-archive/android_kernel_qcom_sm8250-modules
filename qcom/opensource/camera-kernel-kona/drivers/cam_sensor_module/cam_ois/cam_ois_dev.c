@@ -173,9 +173,9 @@ static int cam_ois_init_subdev_param(struct cam_ois_ctrl_t *o_ctrl)
 	return rc;
 }
 
-static int cam_ois_i2c_driver_probe(struct i2c_client *client,
-	 const struct i2c_device_id *id)
+static int cam_ois_i2c_driver_probe(struct i2c_client *client)
 {
+	const struct i2c_device_id *id = i2c_client_get_device_id(client);
 	int                          rc = 0;
 	struct cam_ois_ctrl_t       *o_ctrl = NULL;
 	struct cam_ois_soc_private  *soc_private = NULL;
@@ -237,7 +237,7 @@ probe_failure:
 	return rc;
 }
 
-static int cam_ois_i2c_driver_remove(struct i2c_client *client)
+static void cam_ois_i2c_driver_remove(struct i2c_client *client)
 {
 	int                             i;
 	struct cam_ois_ctrl_t          *o_ctrl = i2c_get_clientdata(client);
@@ -247,7 +247,7 @@ static int cam_ois_i2c_driver_remove(struct i2c_client *client)
 
 	if (!o_ctrl) {
 		CAM_ERR(CAM_OIS, "ois device is NULL");
-		return -EINVAL;
+		return;
 	}
 
 	CAM_INFO(CAM_OIS, "i2c driver remove invoked");
@@ -268,8 +268,6 @@ static int cam_ois_i2c_driver_remove(struct i2c_client *client)
 	kfree(o_ctrl->soc_info.soc_private);
 	v4l2_set_subdevdata(&o_ctrl->v4l2_dev_str.sd, NULL);
 	kfree(o_ctrl);
-
-	return 0;
 }
 
 static int32_t cam_ois_platform_driver_probe(
@@ -403,7 +401,7 @@ static const struct i2c_device_id cam_ois_i2c_id[] = {
 
 static struct i2c_driver cam_ois_i2c_driver = {
 	.id_table = cam_ois_i2c_id,
-	.probe  = cam_ois_i2c_driver_probe,
+	.probe_new = cam_ois_i2c_driver_probe,
 	.remove = cam_ois_i2c_driver_remove,
 	.driver = {
 		.name = "msm_ois",
@@ -413,7 +411,7 @@ static struct i2c_driver cam_ois_i2c_driver = {
 static struct cam_ois_registered_driver_t registered_driver = {
 	0, 0};
 
-static int __init cam_ois_driver_init(void)
+int cam_ois_driver_init(void)
 {
 	int rc = 0;
 
@@ -436,7 +434,7 @@ static int __init cam_ois_driver_init(void)
 	return rc;
 }
 
-static void __exit cam_ois_driver_exit(void)
+void cam_ois_driver_exit(void)
 {
 	if (registered_driver.platform_driver)
 		platform_driver_unregister(&cam_ois_platform_driver);
@@ -445,7 +443,5 @@ static void __exit cam_ois_driver_exit(void)
 		i2c_del_driver(&cam_ois_i2c_driver);
 }
 
-module_init(cam_ois_driver_init);
-module_exit(cam_ois_driver_exit);
 MODULE_DESCRIPTION("CAM OIS driver");
 MODULE_LICENSE("GPL v2");

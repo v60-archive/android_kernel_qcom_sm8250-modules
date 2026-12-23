@@ -4,6 +4,7 @@
  */
 
 #include "cam_req_mgr_debug.h"
+#include "cam_debug_util.h"
 
 #define MAX_SESS_INFO_LINE_BUFF_LEN 256
 
@@ -128,10 +129,10 @@ int cam_req_mgr_debug_register(struct cam_req_mgr_core_device *core_dev)
 		debugfs_root, core_dev, &bubble_recovery))
 		return -ENOMEM;
 
-	if (!debugfs_create_bool("recovery_on_apply_fail",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("recovery_on_apply_fail",
 		0644,
 		debugfs_root,
-		&core_dev->recovery_on_apply_fail)) {
+		&core_dev->recovery_on_apply_fail))) {
 		return -ENOMEM;
 	}
 

@@ -124,7 +124,7 @@ int cam_packet_util_get_kmd_buffer(struct cam_packet *packet,
 
 	/* Take first command descriptor and add offset to it for kmd*/
 	cmd_desc = (struct cam_cmd_buf_desc *) ((uint8_t *)
-		&packet->payload + packet->cmd_buf_offset);
+		&packet->payload_flex + packet->cmd_buf_offset);
 	cmd_desc += packet->kmd_cmd_buf_index;
 
 	rc = cam_packet_util_validate_cmd_desc(cmd_desc);
@@ -191,7 +191,7 @@ void cam_packet_dump_patch_info(struct cam_packet *packet,
 	uint64_t   value = 0;
 
 	patch_desc = (struct cam_patch_desc *)
-			((uint32_t *) &packet->payload +
+			((uint32_t *) &packet->payload_flex +
 			packet->patch_offset/4);
 
 	for (i = 0; i < packet->num_patches; i++) {
@@ -218,7 +218,7 @@ void cam_packet_dump_patch_info(struct cam_packet *packet,
 			patch_desc[i].dst_offset);
 		value = *((uint64_t *)dst_cpu_addr);
 		CAM_INFO(CAM_UTIL,
-			"i = %d src_buf 0x%llx src_hdl 0x%x src_buf_with_offset 0x%llx size 0x%llx dst %p dst_offset %u dst_hdl 0x%x value 0x%llx",
+			"i = %d src_buf 0x%llx src_hdl 0x%x src_buf_with_offset 0x%llx size 0x%zx dst %p dst_offset %u dst_hdl 0x%x value 0x%llx",
 			i, iova_addr, patch_desc[i].src_buf_hdl,
 			(iova_addr + patch_desc[i].src_offset),
 			src_buf_size, dst_cpu_addr,
@@ -249,7 +249,7 @@ int cam_packet_util_process_patches(struct cam_packet *packet,
 
 	/* process patch descriptor */
 	patch_desc = (struct cam_patch_desc *)
-			((uint32_t *) &packet->payload +
+			((uint32_t *) &packet->payload_flex +
 			packet->patch_offset/4);
 	CAM_DBG(CAM_UTIL, "packet = %pK patch_desc = %pK size = %lu",
 			(void *)packet, (void *)patch_desc,

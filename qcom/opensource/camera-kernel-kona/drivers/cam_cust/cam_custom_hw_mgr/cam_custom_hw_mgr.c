@@ -8,7 +8,6 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 #include <linux/debugfs.h>
-#include <soc/qcom/scm.h>
 #include <uapi/media/cam_custom.h>
 #include <media/cam_sync.h>
 #include "cam_sync_api.h"
@@ -897,8 +896,8 @@ static int cam_custom_hw_mgr_acquire_get_unified_dev_str(
 	}
 
 	for (i = 0; i < in->num_out_res; i++) {
-		port_info->data[i].res_type     = in->data[i].res_type;
-		port_info->data[i].format       = in->data[i].format;
+		port_info->data[i].res_type     = in->data_flex[i].res_type;
+		port_info->data[i].format       = in->data_flex[i].format;
 	}
 
 	*gen_port_info = port_info;
@@ -924,7 +923,7 @@ static int cam_custom_mgr_acquire_hw_for_ctx(
 	/* Acquire custom csid */
 	rc = cam_custom_hw_mgr_acquire_csid_res(custom_ctx, in_port_info);
 	if (rc) {
-		CAM_ERR(CAM_CUSTOM, "Custom csid acquire failed rc %d");
+		CAM_ERR(CAM_CUSTOM, "Custom csid acquire failed rc %d", rc);
 		goto err;
 	}
 
@@ -1039,7 +1038,7 @@ static int cam_custom_add_io_buffers(
 	struct cam_buf_io_cfg              *io_cfg;
 
 	io_cfg = (struct cam_buf_io_cfg *)((uint8_t *)
-			&prepare->packet->payload +
+			&prepare->packet->payload_flex +
 			prepare->packet->io_configs_offset);
 
 	/* Validate hw update entries */
@@ -1117,7 +1116,7 @@ static int cam_custom_mgr_prepare_hw_update(void *hw_mgr_priv,
 
 	/* Test purposes-check the data in cmd buffer */
 	cmd_desc = (struct cam_cmd_buf_desc *)
-		((uint8_t *)&prepare->packet->payload +
+		((uint8_t *)&prepare->packet->payload_flex +
 		prepare->packet->cmd_buf_offset);
 	rc = cam_packet_util_get_cmd_mem_addr(
 			cmd_desc->mem_handle, &ptr, &len);

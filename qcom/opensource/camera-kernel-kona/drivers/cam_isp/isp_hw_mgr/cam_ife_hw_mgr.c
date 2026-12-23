@@ -8,7 +8,7 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 #include <linux/debugfs.h>
-#include <soc/qcom/scm.h>
+#include <linux/qcom_scm.h>
 #include <uapi/media/cam_isp.h>
 #include "cam_smmu_api.h"
 #include "cam_req_mgr_workq.h"
@@ -182,7 +182,6 @@ static int cam_ife_mgr_handle_reg_dump(struct cam_ife_hw_mgr_ctx *ctx,
 static int cam_ife_notify_safe_lut_scm(bool safe_trigger)
 {
 	uint32_t camera_hw_version, rc = 0;
-	struct scm_desc desc = {0};
 
 	rc = cam_cpas_get_cpas_hw_version(&camera_hw_version);
 	if (!rc) {
@@ -192,13 +191,10 @@ static int cam_ife_notify_safe_lut_scm(bool safe_trigger)
 		case CAM_CPAS_TITAN_170_V110:
 		case CAM_CPAS_TITAN_175_V100:
 
-			desc.arginfo = SCM_ARGS(2, SCM_VAL, SCM_VAL);
-			desc.args[0] = SMMU_SE_IFE;
-			desc.args[1] = safe_trigger;
-
 			CAM_DBG(CAM_ISP, "Safe scm call %d", safe_trigger);
-			if (scm_call2(SCM_SIP_FNID(TZ_SVC_SMMU_PROGRAM,
-					TZ_SAFE_SYSCALL_ID), &desc)) {
+
+			if (qcom_scm_smmu_notify_secure_lut(SMMU_SE_IFE,
+					safe_trigger)) {
 				CAM_ERR(CAM_ISP,
 					"scm call to Enable Safe failed");
 				rc = -EINVAL;
@@ -2354,7 +2350,7 @@ static int cam_ife_hw_mgr_acquire_res_ife_bus_rd(
 	}
 
 	if (j == CAM_IFE_HW_NUM_MAX || !vfe_acquire.vfe_bus_rd.rsrc_node) {
-		CAM_ERR(CAM_ISP, "Failed to acquire BUS RD for LEFT", i);
+		CAM_ERR(CAM_ISP, "Failed to acquire BUS RD for LEFT %d", i);
 		goto put_res;
 	}
 
@@ -2542,7 +2538,8 @@ static int cam_ife_mgr_acquire_hw_for_offline_ctx(
 
 	if ((!ipp_count && !lcr_count) || !ife_rd_count) {
 		CAM_ERR(CAM_ISP,
-			"Invalid %d BUS RD %d PIX %d LCR ports for FE ctx");
+			"Invalid %d BUS RD %d PIX %d LCR ports for FE ctx",
+			ife_rd_count, ipp_count, lcr_count);
 		return -EINVAL;
 	}
 
@@ -2824,14 +2821,14 @@ static int cam_ife_mgr_acquire_get_unified_structure_v0(
 	}
 
 	for (i = 0; i < in->num_out_res; i++) {
-		port_info->data[i].res_type     = in->data[i].res_type;
-		port_info->data[i].format       = in->data[i].format;
-		port_info->data[i].width        = in->data[i].width;
-		port_info->data[i].height       = in->data[i].height;
-		port_info->data[i].comp_grp_id  = in->data[i].comp_grp_id;
-		port_info->data[i].split_point  = in->data[i].split_point;
-		port_info->data[i].secure_mode  = in->data[i].secure_mode;
-		port_info->data[i].reserved     = in->data[i].reserved;
+		port_info->data[i].res_type     = in->data_flex[i].res_type;
+		port_info->data[i].format       = in->data_flex[i].format;
+		port_info->data[i].width        = in->data_flex[i].width;
+		port_info->data[i].height       = in->data_flex[i].height;
+		port_info->data[i].comp_grp_id  = in->data_flex[i].comp_grp_id;
+		port_info->data[i].split_point  = in->data_flex[i].split_point;
+		port_info->data[i].secure_mode  = in->data_flex[i].secure_mode;
+		port_info->data[i].reserved     = in->data_flex[i].reserved;
 	}
 	*in_port = port_info;
 
@@ -2928,13 +2925,13 @@ static int cam_ife_mgr_acquire_get_unified_structure_v2(
 	}
 
 	for (i = 0; i < port_info->num_out_res; i++) {
-		port_info->data[i].res_type     = in->data[i].res_type;
-		port_info->data[i].format       = in->data[i].format;
-		port_info->data[i].width        = in->data[i].width;
-		port_info->data[i].height       = in->data[i].height;
-		port_info->data[i].comp_grp_id  = in->data[i].comp_grp_id;
-		port_info->data[i].split_point  = in->data[i].split_point;
-		port_info->data[i].secure_mode  = in->data[i].secure_mode;
+		port_info->data[i].res_type     = in->data_flex[i].res_type;
+		port_info->data[i].format       = in->data_flex[i].format;
+		port_info->data[i].width        = in->data_flex[i].width;
+		port_info->data[i].height       = in->data_flex[i].height;
+		port_info->data[i].comp_grp_id  = in->data_flex[i].comp_grp_id;
+		port_info->data[i].split_point  = in->data_flex[i].split_point;
+		port_info->data[i].secure_mode  = in->data_flex[i].secure_mode;
 	}
 
 	*in_port = port_info;
@@ -3123,7 +3120,7 @@ static int cam_ife_mgr_acquire_hw(void *hw_mgr_priv, void *acquire_hw_args)
 	acquire_args->valid_acquired_hw =
 		acquire_hw_info->num_inputs;
 
-	getnstimeofday64(&ife_ctx->ts);
+	ktime_get_real_ts64(&ife_ctx->ts);
 	cam_ife_hw_mgr_print_acquire_info(ife_ctx, total_pix_port,
 		total_pd_port, total_rdi_port, rc);
 
@@ -3177,13 +3174,13 @@ void cam_ife_mgr_acquire_get_unified_dev_str(struct cam_isp_in_port_info *in,
 	gen_port_info->num_out_res     =  in->num_out_res;
 
 	for (i = 0; i < in->num_out_res; i++) {
-		gen_port_info->data[i].res_type     = in->data[i].res_type;
-		gen_port_info->data[i].format       = in->data[i].format;
-		gen_port_info->data[i].width        = in->data[i].width;
-		gen_port_info->data[i].height       = in->data[i].height;
-		gen_port_info->data[i].comp_grp_id  = in->data[i].comp_grp_id;
-		gen_port_info->data[i].split_point  = in->data[i].split_point;
-		gen_port_info->data[i].secure_mode  = in->data[i].secure_mode;
+		gen_port_info->data[i].res_type     = in->data_flex[i].res_type;
+		gen_port_info->data[i].format       = in->data_flex[i].format;
+		gen_port_info->data[i].width        = in->data_flex[i].width;
+		gen_port_info->data[i].height       = in->data_flex[i].height;
+		gen_port_info->data[i].comp_grp_id  = in->data_flex[i].comp_grp_id;
+		gen_port_info->data[i].split_point  = in->data_flex[i].split_point;
+		gen_port_info->data[i].secure_mode  = in->data_flex[i].secure_mode;
 	}
 }
 
@@ -3442,10 +3439,10 @@ static int cam_isp_classify_vote_info(
 				return rc;
 
 			for (i = 0; i < bw_config->num_paths; i++) {
-				if (bw_config->axi_path[i].usage_data ==
+				if (bw_config->axi_path_flex[i].usage_data ==
 					CAM_ISP_USAGE_LEFT_PX) {
 					memcpy(&isp_vote->axi_path[j],
-						&bw_config->axi_path[i],
+						&bw_config->axi_path_flex[i],
 						sizeof(struct
 						cam_axi_per_path_bw_vote));
 					j++;
@@ -3459,10 +3456,10 @@ static int cam_isp_classify_vote_info(
 				return rc;
 
 			for (i = 0; i < bw_config->num_paths; i++) {
-				if (bw_config->axi_path[i].usage_data ==
+				if (bw_config->axi_path_flex[i].usage_data ==
 					CAM_ISP_USAGE_RIGHT_PX) {
 					memcpy(&isp_vote->axi_path[j],
-						&bw_config->axi_path[i],
+						&bw_config->axi_path_flex[i],
 						sizeof(struct
 						cam_axi_per_path_bw_vote));
 					j++;
@@ -3476,14 +3473,14 @@ static int cam_isp_classify_vote_info(
 		&& (hw_mgr_res->res_id <=
 		CAM_ISP_HW_VFE_IN_RDI3)) {
 		for (i = 0; i < bw_config->num_paths; i++) {
-			if ((bw_config->axi_path[i].usage_data ==
+			if ((bw_config->axi_path_flex[i].usage_data ==
 				CAM_ISP_USAGE_RDI) &&
-				((bw_config->axi_path[i].path_data_type -
+				((bw_config->axi_path_flex[i].path_data_type -
 				CAM_AXI_PATH_DATA_IFE_RDI0) ==
 				(hw_mgr_res->res_id -
 				CAM_ISP_HW_VFE_IN_RDI0))) {
 				memcpy(&isp_vote->axi_path[j],
-					&bw_config->axi_path[i],
+					&bw_config->axi_path_flex[i],
 					sizeof(struct
 					cam_axi_per_path_bw_vote));
 				j++;
@@ -3534,14 +3531,14 @@ static int cam_isp_blob_bw_update_v2(
 			"ISP_BLOB usage_type=%u [%s] [%s] [%s] [%llu] [%llu] [%llu]",
 			bw_config->usage_type,
 			cam_isp_util_usage_data_to_string(
-			bw_config->axi_path[i].usage_data),
+			bw_config->axi_path_flex[i].usage_data),
 			cam_cpas_axi_util_path_type_to_string(
-			bw_config->axi_path[i].path_data_type),
+			bw_config->axi_path_flex[i].path_data_type),
 			cam_cpas_axi_util_trans_type_to_string(
-			bw_config->axi_path[i].transac_type),
-			bw_config->axi_path[i].camnoc_bw,
-			bw_config->axi_path[i].mnoc_ab_bw,
-			bw_config->axi_path[i].mnoc_ib_bw);
+			bw_config->axi_path_flex[i].transac_type),
+			bw_config->axi_path_flex[i].camnoc_bw,
+			bw_config->axi_path_flex[i].mnoc_ab_bw,
+			bw_config->axi_path_flex[i].mnoc_ib_bw);
 	}
 
 	list_for_each_entry(hw_mgr_res, &ctx->res_list_ife_src, list) {
@@ -3646,9 +3643,9 @@ static int cam_isp_blob_bw_update(
 					continue;
 
 				cam_bw_bps =
-					bw_config->rdi_vote[idx].cam_bw_bps;
+					bw_config->rdi_vote_flex[idx].cam_bw_bps;
 				ext_bw_bps =
-					bw_config->rdi_vote[idx].ext_bw_bps;
+					bw_config->rdi_vote_flex[idx].ext_bw_bps;
 			} else {
 				if (hw_mgr_res->hw_res[i]) {
 					CAM_ERR(CAM_ISP, "Invalid res_id %u",
@@ -3810,9 +3807,9 @@ static int cam_ife_mgr_config_hw(void *hw_mgr_priv,
 				CAM_ERR(CAM_ISP, "Unexpected BL type %d",
 					cmd->flags);
 
-			cdm_cmd->cmd[i - skip].bl_addr.mem_handle = cmd->handle;
-			cdm_cmd->cmd[i - skip].offset = cmd->offset;
-			cdm_cmd->cmd[i - skip].len = cmd->len;
+			cdm_cmd->cmd_flex[i - skip].bl_addr.mem_handle = cmd->handle;
+			cdm_cmd->cmd_flex[i - skip].offset = cmd->offset;
+			cdm_cmd->cmd_flex[i - skip].len = cmd->len;
 		}
 		cdm_cmd->cmd_arrary_count = cfg->num_hw_update_entries - skip;
 
@@ -5005,7 +5002,7 @@ static int cam_isp_blob_hfr_update(
 
 	kmd_buf_info = blob_info->kmd_buf_info;
 	for (i = 0; i < hfr_config->num_ports; i++) {
-		port_hfr_config = &hfr_config->port_hfr_config[i];
+		port_hfr_config = &hfr_config->port_hfr_config_flex[i];
 		res_id_out = port_hfr_config->resource_type & 0xFF;
 
 		CAM_DBG(CAM_ISP, "hfr config idx %d, type=%d", i,
@@ -5294,7 +5291,7 @@ static int cam_isp_blob_clock_update(
 				CAM_ISP_HW_VFE_IN_RD) && (hw_mgr_res->res_id
 				<= CAM_ISP_HW_VFE_IN_RDI3))
 				for (j = 0; j < clock_config->num_rdi; j++)
-					clk_rate = max(clock_config->rdi_hz[j],
+					clk_rate = max(clock_config->rdi_hz_flex[j],
 						clk_rate);
 			else
 				if (hw_mgr_res->res_id != CAM_ISP_HW_VFE_IN_LCR
@@ -5431,7 +5428,7 @@ static int cam_isp_blob_vfe_out_update(
 
 	kmd_buf_info = blob_info->kmd_buf_info;
 	for (i = 0; i < vfe_out_config->num_ports; i++) {
-		wm_config = &vfe_out_config->wm_config[i];
+		wm_config = &vfe_out_config->wm_config_flex[i];
 		res_id_out = wm_config->port_type & 0xFF;
 
 		CAM_DBG(CAM_ISP, "VFE out config idx: %d port: 0x%x",
@@ -5949,7 +5946,7 @@ static int cam_isp_packet_generic_blob_handler(void *user_data,
 
 		if (blob_size < sizeof(struct cam_isp_csid_qcfa_config)) {
 			CAM_ERR(CAM_ISP,
-				"Invalid qcfa blob size %u expected %u",
+				"Invalid qcfa blob size %u expected %lu",
 				blob_size,
 				sizeof(struct cam_isp_csid_qcfa_config));
 			return -EINVAL;
@@ -6002,7 +5999,7 @@ static int cam_isp_packet_generic_blob_handler(void *user_data,
 		struct cam_isp_vfe_out_config *vfe_out_config;
 
 		if (blob_size < sizeof(struct cam_isp_vfe_out_config)) {
-			CAM_ERR(CAM_ISP, "Invalid blob size %u",
+			CAM_ERR(CAM_ISP, "Invalid blob size %u expected %zu",
 				blob_size,
 				sizeof(struct cam_isp_vfe_out_config));
 			return -EINVAL;
@@ -6013,7 +6010,7 @@ static int cam_isp_packet_generic_blob_handler(void *user_data,
 		if (vfe_out_config->num_ports > CAM_IFE_HW_OUT_RES_MAX ||
 			vfe_out_config->num_ports == 0) {
 			CAM_ERR(CAM_ISP,
-				"Invalid num_ports:%u in vfe out config",
+				"Invalid num_ports:%u in vfe out config, max %d",
 				vfe_out_config->num_ports,
 				CAM_IFE_HW_OUT_RES_MAX);
 			return -EINVAL;
@@ -6053,7 +6050,7 @@ static int cam_isp_packet_generic_blob_handler(void *user_data,
 
 		if (blob_size < sizeof(struct cam_isp_csid_epd_config)) {
 			CAM_ERR(CAM_ISP,
-				"Invalid epd config blob size %u expected %u",
+				"Invalid epd config blob size %u expected %lu",
 				blob_size,
 				sizeof(struct cam_isp_csid_epd_config));
 			return -EINVAL;
@@ -6069,7 +6066,7 @@ static int cam_isp_packet_generic_blob_handler(void *user_data,
 		struct cam_isp_sensor_config *csid_dim_config;
 
 		if (blob_size < sizeof(struct cam_isp_sensor_config)) {
-			CAM_ERR(CAM_ISP, "Invalid blob size %zu expected %zu",
+			CAM_ERR(CAM_ISP, "Invalid blob size %u expected %zu",
 				blob_size,
 				sizeof(struct cam_isp_sensor_config));
 			return -EINVAL;
@@ -6432,7 +6429,7 @@ static void cam_ife_mgr_print_io_bufs(struct cam_packet *packet,
 	if (mem_found)
 		*mem_found = false;
 
-	io_cfg = (struct cam_buf_io_cfg *)((uint32_t *)&packet->payload +
+	io_cfg = (struct cam_buf_io_cfg *)((uint32_t *)&packet->payload_flex +
 		packet->io_configs_offset / 4);
 
 	for (i = 0; i < packet->num_io_configs; i++) {
@@ -6658,7 +6655,7 @@ static int cam_ife_mgr_user_dump_hw(
 		true);
 	if (rc) {
 		CAM_ERR(CAM_ISP,
-			"Dump failed req: %lld handle %u offset %u",
+			"Dump failed req: %lld handle %u offset %zu",
 			dump_args->request_id,
 			dump_args->buf_handle,
 			dump_args->offset);
@@ -6789,7 +6786,7 @@ static inline void cam_ife_hw_mgr_get_offline_sof_timestamp(
 {
 	struct timespec64                     ts;
 
-	get_monotonic_boottime64(&ts);
+	ktime_get_boottime_ts64(&ts);
 	*timestamp = (uint64_t)((ts.tv_sec * 1000000000) + ts.tv_nsec);
 	*boot_time = *timestamp;
 }
@@ -7829,26 +7826,26 @@ static int cam_ife_hw_mgr_debug_register(void)
 		goto err;
 	}
 
-	if (!debugfs_create_u32("enable_recovery",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_u32("enable_recovery",
 		0644,
 		g_ife_hw_mgr.debug_cfg.dentry,
-		&g_ife_hw_mgr.debug_cfg.enable_recovery)) {
+		&g_ife_hw_mgr.debug_cfg.enable_recovery))) {
 		CAM_ERR(CAM_ISP, "failed to create enable_recovery");
 		goto err;
 	}
 
-	if (!debugfs_create_u32("enable_csid_recovery",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_u32("enable_csid_recovery",
 		0644,
 		g_ife_hw_mgr.debug_cfg.dentry,
-		&g_ife_hw_mgr.debug_cfg.enable_csid_recovery)) {
+		&g_ife_hw_mgr.debug_cfg.enable_csid_recovery))) {
 		CAM_ERR(CAM_ISP, "failed to create enable_csid_recovery");
 		goto err;
 	}
 
-	if (!debugfs_create_bool("enable_req_dump",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("enable_req_dump",
 		0644,
 		g_ife_hw_mgr.debug_cfg.dentry,
-		&g_ife_hw_mgr.debug_cfg.enable_req_dump)) {
+		&g_ife_hw_mgr.debug_cfg.enable_req_dump))) {
 		CAM_ERR(CAM_ISP, "failed to create enable_req_dump");
 		goto err;
 	}
@@ -7861,18 +7858,18 @@ static int cam_ife_hw_mgr_debug_register(void)
 		goto err;
 	}
 
-	if (!debugfs_create_bool("per_req_reg_dump",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("per_req_reg_dump",
 		0644,
 		g_ife_hw_mgr.debug_cfg.dentry,
-		&g_ife_hw_mgr.debug_cfg.per_req_reg_dump)) {
+		&g_ife_hw_mgr.debug_cfg.per_req_reg_dump))) {
 		CAM_ERR(CAM_ISP, "failed to create per_req_reg_dump entry");
 		goto err;
 	}
 
-	if (!debugfs_create_bool("disable_ubwc_comp",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("disable_ubwc_comp",
 		0644,
 		g_ife_hw_mgr.debug_cfg.dentry,
-		&g_ife_hw_mgr.debug_cfg.disable_ubwc_comp)) {
+		&g_ife_hw_mgr.debug_cfg.disable_ubwc_comp))) {
 		CAM_ERR(CAM_ISP, "failed to create disable_ubwc_comp entry");
 		goto err;
 	}

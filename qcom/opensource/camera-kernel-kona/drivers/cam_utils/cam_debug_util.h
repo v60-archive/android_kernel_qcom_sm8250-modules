@@ -7,6 +7,8 @@
 #ifndef _CAM_DEBUG_UTIL_H_
 #define _CAM_DEBUG_UTIL_H_
 
+#define CAM_DEBUGFS_VOID_OK(call) ({ call; true; })
+
 #define CAM_IS_NULL_TO_STR(ptr) ((ptr) ? "Non-NULL" : "NULL")
 
 /* Module IDs used for debug logging */

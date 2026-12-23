@@ -11,8 +11,6 @@
 #include <linux/types.h>
 #include <linux/rwsem.h>
 
-#include <mm/slab.h>
-
 #include <media/v4l2-fh.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-event.h>
@@ -617,8 +615,9 @@ static int cam_video_device_setup(void)
 	g_dev.video->fops = &g_cam_fops;
 	g_dev.video->ioctl_ops = &g_cam_ioctl_ops;
 	g_dev.video->minor = -1;
-	g_dev.video->vfl_type = VFL_TYPE_GRABBER;
-	rc = video_register_device(g_dev.video, VFL_TYPE_GRABBER, -1);
+	g_dev.video->vfl_type = VFL_TYPE_VIDEO;
+	g_dev.video->device_caps |= V4L2_CAP_VIDEO_CAPTURE;
+	rc = video_register_device(g_dev.video, VFL_TYPE_VIDEO, -1);
 	if (rc)
 		goto v4l2_fail;
 
@@ -670,7 +669,7 @@ void cam_video_device_cleanup(void)
 
 void cam_register_subdev_fops(struct v4l2_file_operations *fops)
 {
-	*fops = v4l2_subdev_fops;
+	memset(fops, 0, sizeof(*fops));
 }
 EXPORT_SYMBOL(cam_register_subdev_fops);
 
@@ -834,7 +833,7 @@ static int cam_req_mgr_probe(struct platform_device *pdev)
 				"Failed to create kmem_cache for crm_timer");
 		else
 			CAM_DBG(CAM_CRM, "Name : %s",
-				g_cam_req_mgr_timer_cachep->name);
+				"crm_timer");
 	}
 
 	return rc;
@@ -856,7 +855,7 @@ static const struct of_device_id cam_req_mgr_dt_match[] = {
 	{.compatible = "qcom,cam-req-mgr"},
 	{}
 };
-MODULE_DEVICE_TABLE(of, cam_dt_match);
+MODULE_DEVICE_TABLE(of, cam_req_mgr_dt_match);
 
 static struct platform_driver cam_req_mgr_driver = {
 	.probe = cam_req_mgr_probe,
@@ -908,23 +907,20 @@ create_fail:
 	return rc;
 }
 
-static int __init cam_req_mgr_init(void)
+int cam_req_mgr_init(void)
 {
 	return platform_driver_register(&cam_req_mgr_driver);
 }
 
-static int __init cam_req_mgr_late_init(void)
+int cam_req_mgr_late_init(void)
 {
 	return cam_dev_mgr_create_subdev_nodes();
 }
 
-static void __exit cam_req_mgr_exit(void)
+void cam_req_mgr_exit(void)
 {
 	platform_driver_unregister(&cam_req_mgr_driver);
 }
 
-module_init(cam_req_mgr_init);
-late_initcall(cam_req_mgr_late_init);
-module_exit(cam_req_mgr_exit);
 MODULE_DESCRIPTION("Camera Request Manager");
 MODULE_LICENSE("GPL v2");

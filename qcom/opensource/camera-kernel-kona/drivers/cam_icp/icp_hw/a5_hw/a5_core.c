@@ -27,6 +27,7 @@
 #include "cam_icp_hw_mgr_intf.h"
 #include "cam_cpas_api.h"
 #include "cam_debug_util.h"
+#include <soc/qcom/of_common.h>
 
 static int cam_a5_cpas_vote(struct cam_a5_device_core_info *core_info,
 	struct cam_icp_cpas_vote *cpas_vote)
@@ -251,7 +252,7 @@ static int cam_a5_fw_dump(
 	}
 	if (!core_info->fw_kva_addr || !dump_args->cpu_addr) {
 		CAM_ERR(CAM_ICP, "invalid params %pK, 0x%zx",
-		    core_info->fw_kva_addr, dump_args->cpu_addr);
+		    (void *)core_info->fw_kva_addr, dump_args->cpu_addr);
 		return -EINVAL;
 	}
 

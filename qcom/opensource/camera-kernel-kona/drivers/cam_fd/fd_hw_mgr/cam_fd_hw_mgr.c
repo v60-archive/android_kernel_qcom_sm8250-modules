@@ -76,7 +76,7 @@ static int cam_fd_mgr_util_packet_validate(struct cam_packet *packet,
 		return -EINVAL;
 	}
 
-	cmd_desc = (struct cam_cmd_buf_desc *) ((uint8_t *)&packet->payload +
+	cmd_desc = (struct cam_cmd_buf_desc *) ((uint8_t *)&packet->payload_flex +
 		packet->cmd_buf_offset);
 
 	for (i = 0; i < packet->num_cmd_buf; i++) {
@@ -471,7 +471,7 @@ static int cam_fd_mgr_util_parse_generic_cmd_buffer(
 	struct cam_cmd_buf_desc *cmd_desc = NULL;
 	int i, rc = 0;
 
-	cmd_desc = (struct cam_cmd_buf_desc *) ((uint8_t *)&packet->payload +
+	cmd_desc = (struct cam_cmd_buf_desc *) ((uint8_t *)&packet->payload_flex +
 		packet->cmd_buf_offset);
 
 	for (i = 0; i < packet->num_cmd_buf; i++) {
@@ -551,7 +551,7 @@ static int cam_fd_mgr_put_cpu_buf(struct cam_hw_prepare_update_args *prepare)
 	struct cam_buf_io_cfg *io_cfg;
 
 	io_cfg = (struct cam_buf_io_cfg *) ((uint8_t *)
-		&prepare->packet->payload + prepare->packet->io_configs_offset);
+		&prepare->packet->payload_flex + prepare->packet->io_configs_offset);
 
 	if (!io_cfg)
 		return -EINVAL;
@@ -588,7 +588,7 @@ static int cam_fd_mgr_util_prepare_io_buf_info(int32_t iommu_hdl,
 	num_out_buf = 0;
 	num_in_buf  = 0;
 	io_cfg = (struct cam_buf_io_cfg *) ((uint8_t *)
-		&prepare->packet->payload + prepare->packet->io_configs_offset);
+		&prepare->packet->payload_flex + prepare->packet->io_configs_offset);
 
 	for (i = 0; i < prepare->packet->num_io_configs; i++) {
 		CAM_DBG(CAM_FD,
@@ -804,7 +804,7 @@ static int cam_fd_mgr_util_prepare_hw_update_entries(
 	 * packet and update hw entries with CDM command buffers
 	 */
 	cmd_desc = (struct cam_cmd_buf_desc *)((uint8_t *)
-		&prepare->packet->payload + prepare->packet->cmd_buf_offset);
+		&prepare->packet->payload_flex + prepare->packet->cmd_buf_offset);
 
 	for (i = 0; i < prepare->packet->num_cmd_buf; i++) {
 		if (!cmd_desc[i].length)
@@ -1623,7 +1623,7 @@ hw_dump:
 	cur_ts = ktime_to_timespec64(cur_time);
 	req_ts = ktime_to_timespec64(frame_req->submit_timestamp);
 	if (diff < CAM_FD_RESPONSE_TIME_THRESHOLD) {
-		CAM_INFO(CAM_FD, "No Error req %lld %ld:%06ld %ld:%06ld",
+		CAM_INFO(CAM_FD, "No Error req %lld %lld:%06ld %lld:%06ld",
 			dump_args->request_id,
 			req_ts.tv_sec,
 			req_ts.tv_nsec/NSEC_PER_USEC,
@@ -1631,7 +1631,7 @@ hw_dump:
 			cur_ts.tv_nsec/NSEC_PER_USEC);
 		return 0;
 	}
-	CAM_INFO(CAM_FD, "Error req %lld %ld:%06ld %ld:%06ld",
+	CAM_INFO(CAM_FD, "Error req %lld %lld:%06ld %lld:%06ld",
 		dump_args->request_id,
 		req_ts.tv_sec,
 		req_ts.tv_nsec/NSEC_PER_USEC,

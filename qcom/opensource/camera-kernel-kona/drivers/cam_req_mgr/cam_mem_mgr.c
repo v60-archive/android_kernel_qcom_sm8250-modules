@@ -7,9 +7,10 @@
 #include <linux/module.h>
 #include <linux/types.h>
 #include <linux/mutex.h>
+#include <linux/ion.h>
 #include <linux/msm_ion.h>
 #include <linux/slab.h>
-#include <linux/ion_kernel.h>
+#include <linux/dma-heap.h>
 #include <linux/dma-buf.h>
 #include <linux/debugfs.h>
 
@@ -43,8 +44,8 @@ static int cam_mem_util_map_cpu_va(struct dma_buf *dmabuf,
 	uintptr_t *vaddr,
 	size_t *len)
 {
-	int i, j, rc;
-	void *addr;
+	int rc;
+	struct iosys_map map;
 
 	/*
 	 * dma_buf_begin_cpu_access() and dma_buf_end_cpu_access()
@@ -56,30 +57,17 @@ static int cam_mem_util_map_cpu_va(struct dma_buf *dmabuf,
 		return rc;
 	}
 
-	/*
-	 * Code could be simplified if ION support of dma_buf_vmap is
-	 * available. This workaround takes the avandaage that ion_alloc
-	 * returns a virtually contiguous memory region, so we just need
-	 * to _kmap each individual page and then only use the virtual
-	 * address returned from the first call to _kmap.
-	 */
-	for (i = 0; i < PAGE_ALIGN(dmabuf->size) / PAGE_SIZE; i++) {
-		addr = dma_buf_kmap(dmabuf, i);
-		if (IS_ERR_OR_NULL(addr)) {
-			CAM_ERR(CAM_MEM, "kernel map fail");
-			for (j = 0; j < i; j++)
-				dma_buf_kunmap(dmabuf,
-					j,
-					(void *)(*vaddr + (j * PAGE_SIZE)));
-			*vaddr = 0;
-			*len = 0;
-			rc = -ENOSPC;
-			goto fail;
-		}
-		if (i == 0)
-			*vaddr = (uint64_t)addr;
+
+	rc = dma_buf_vmap(dmabuf, &map);
+	if (rc || iosys_map_is_null(&map) || map.is_iomem) {
+		CAM_ERR(CAM_MEM, "kernel map fail rc=%d", rc);
+		*vaddr = 0;
+		*len = 0;
+		rc = -ENOSPC;
+		goto fail;
 	}
 
+	*vaddr = (uintptr_t)map.vaddr;
 	*len = dmabuf->size;
 
 	return 0;
@@ -91,19 +79,16 @@ fail:
 static int cam_mem_util_unmap_cpu_va(struct dma_buf *dmabuf,
 	uint64_t vaddr)
 {
-	int i, rc = 0, page_num;
+	int rc = 0;
+	struct iosys_map map = IOSYS_MAP_INIT_VADDR((void *)vaddr);
 
 	if (!dmabuf || !vaddr) {
 		CAM_ERR(CAM_MEM, "Invalid input args %pK %llX", dmabuf, vaddr);
 		return -EINVAL;
 	}
 
-	page_num = PAGE_ALIGN(dmabuf->size) / PAGE_SIZE;
 
-	for (i = 0; i < page_num; i++) {
-		dma_buf_kunmap(dmabuf, i,
-			(void *)(vaddr + (i * PAGE_SIZE)));
-	}
+	dma_buf_vunmap(dmabuf, &map);
 
 	/*
 	 * dma_buf_begin_cpu_access() and
@@ -128,10 +113,10 @@ static int cam_mem_mgr_create_debug_fs(void)
 		return -ENOMEM;
 	}
 
-	if (!debugfs_create_bool("alloc_profile_enable",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("alloc_profile_enable",
 		0644,
 		tbl.dentry,
-		&tbl.alloc_profile_enable)) {
+		&tbl.alloc_profile_enable))) {
 		CAM_ERR(CAM_MEM,
 			"failed to create alloc_profile_enable");
 		goto err;
@@ -302,7 +287,7 @@ int cam_mem_get_cpu_buf(int32_t buf_handle, uintptr_t *vaddr_ptr, size_t *len)
 		*len = tbl.bufq[idx].len;
 	} else {
 		CAM_ERR(CAM_MEM,
-			"No KMD access request, vaddr= %p, idx= %d, handle= %d",
+			"No KMD access request, vaddr= %lu, idx= %d, handle= %d",
 			tbl.bufq[idx].kmdvaddr, idx, buf_handle);
 		return -EINVAL;
 	}
@@ -347,6 +332,13 @@ int cam_mem_mgr_cache_ops(struct cam_mem_cache_ops_cmd *cmd)
 		goto end;
 	}
 
+	/*
+	 * The dma-heaps have no get_flags op; their begin/end_cpu_access
+	 * skip uncached buffers on their own.
+	 */
+	if (!tbl.bufq[idx].dma_buf->ops->get_flags)
+		dmabuf_flag |= ION_FLAG_CACHED;
+
 	if (dmabuf_flag & ION_FLAG_CACHED) {
 		switch (cmd->mem_cache_ops) {
 		case CAM_MEM_CLEAN_CACHE:
@@ -390,6 +382,38 @@ end:
 }
 EXPORT_SYMBOL(cam_mem_mgr_cache_ops);
 
+static struct dma_buf *cam_mem_util_heap_alloc(size_t len,
+	unsigned int heap_id_mask, unsigned int flags)
+{
+	static struct dma_heap *system_heap, *system_uncached_heap;
+	struct dma_heap **heapp;
+	const char *name;
+
+	if (flags & ION_FLAG_SECURE) {
+		CAM_ERR(CAM_MEM, "secure alloc not supported, heap 0x%x flags 0x%x",
+			heap_id_mask, flags);
+		return ERR_PTR(-EOPNOTSUPP);
+	}
+
+	if (flags & ION_FLAG_CACHED) {
+		heapp = &system_heap;
+		name = "qcom,system";
+	} else {
+		heapp = &system_uncached_heap;
+		name = "qcom,system-uncached";
+	}
+
+	if (!*heapp) {
+		*heapp = dma_heap_find(name);
+		if (!*heapp) {
+			CAM_ERR(CAM_MEM, "dma heap %s not found", name);
+			return ERR_PTR(-ENODEV);
+		}
+	}
+
+	return dma_heap_buffer_alloc(*heapp, len, O_RDWR, 0);
+}
+
 static int cam_mem_util_get_dma_buf(size_t len,
 	unsigned int heap_id_mask,
 	unsigned int flags,
@@ -402,7 +426,7 @@ static int cam_mem_util_get_dma_buf(size_t len,
 		return -EINVAL;
 	}
 
-	*buf = ion_alloc(len, heap_id_mask, flags);
+	*buf = cam_mem_util_heap_alloc(len, heap_id_mask, flags);
 	if (IS_ERR_OR_NULL(*buf))
 		return -ENOMEM;
 
@@ -428,7 +452,7 @@ static int cam_mem_util_get_dma_buf_fd(size_t len,
 	if (tbl.alloc_profile_enable)
 		CAM_GET_TIMESTAMP(ts1);
 
-	*buf = ion_alloc(len, heap_id_mask, flags);
+	*buf = cam_mem_util_heap_alloc(len, heap_id_mask, flags);
 	if (IS_ERR_OR_NULL(*buf))
 		return -ENOMEM;
 	/*
@@ -689,7 +713,7 @@ int cam_mem_mgr_alloc_and_map(struct cam_mem_mgr_alloc_cmd *cmd)
 
 		if (rc) {
 			CAM_ERR(CAM_MEM,
-				"Failed in map_hw_va, len=%llu, flags=0x%x, fd=%d, region=%d, num_hdl=%d, rc=%d",
+				"Failed in map_hw_va, len=%zu, flags=0x%x, fd=%d, region=%d, num_hdl=%d, rc=%d",
 				len, cmd->flags, fd, region,
 				cmd->num_hdl, rc);
 			mutex_unlock(&tbl.m_lock);
@@ -951,9 +975,14 @@ static int cam_mem_mgr_cleanup_table(void)
 
 		mutex_lock(&tbl.bufq[i].q_lock);
 		if (tbl.bufq[i].dma_buf) {
+			/* dma_buf_release() BUGs on a buffer that is still vmapped */
+			if (tbl.bufq[i].kmdvaddr)
+				cam_mem_util_unmap_cpu_va(tbl.bufq[i].dma_buf,
+					tbl.bufq[i].kmdvaddr);
 			dma_buf_put(tbl.bufq[i].dma_buf);
 			tbl.bufq[i].dma_buf = NULL;
 		}
+		tbl.bufq[i].kmdvaddr = 0;
 		tbl.bufq[i].fd = -1;
 		tbl.bufq[i].flags = 0;
 		tbl.bufq[i].buf_handle = -1;

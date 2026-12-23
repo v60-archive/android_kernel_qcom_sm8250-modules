@@ -94,7 +94,10 @@ struct cam_icp_clk_bw_request_v2 {
 	uint32_t                          rt_flag;
 	uint32_t                          reserved;
 	uint32_t                          num_paths;
-	struct cam_axi_per_path_bw_vote   axi_path[1];
+	union {
+		struct cam_axi_per_path_bw_vote axi_path[1];
+		__DECLARE_FLEX_ARRAY(struct cam_axi_per_path_bw_vote, axi_path_flex);
+	};
 };
 
 /**
@@ -207,7 +210,10 @@ struct cam_icp_acquire_dev_info {
 	int32_t chain_info;
 	struct cam_icp_res_info in_res;
 	uint32_t num_out_res;
-	struct cam_icp_res_info out_res[1];
+	union {
+		struct cam_icp_res_info out_res[1];
+		__DECLARE_FLEX_ARRAY(struct cam_icp_res_info, out_res_flex);
+	};
 } __attribute__((__packed__));
 
 #endif /* __UAPI_CAM_ICP_H__ */

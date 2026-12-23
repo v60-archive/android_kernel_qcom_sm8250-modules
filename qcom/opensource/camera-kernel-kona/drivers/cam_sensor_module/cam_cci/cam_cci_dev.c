@@ -348,7 +348,7 @@ static int cam_cci_irq_routine(struct v4l2_subdev *sd, u32 status,
 	struct cam_hw_soc_info *soc_info =
 		&cci_dev->soc_info;
 
-	ret = cam_cci_irq(soc_info->irq_line->start, cci_dev);
+	ret = cam_cci_irq(soc_info->irq_num, cci_dev);
 	*handled = true;
 	return 0;
 }
@@ -381,7 +381,7 @@ static long cam_cci_subdev_do_ioctl(
 static long cam_cci_subdev_fops_ioctl(struct file *file, unsigned int cmd,
 	unsigned long arg)
 {
-	return video_usercopy(file, cmd, arg, cam_cci_subdev_do_ioctl);
+	return cam_cci_subdev_do_ioctl(file, cmd, NULL);
 }
 
 #ifdef CONFIG_COMPAT
@@ -528,29 +528,32 @@ static int cam_cci_assign_fops(void)
 			sd->devnode, i);
 			return -EINVAL;
 		}
+		cci_v4l2_subdev_fops = *sd->devnode->fops;
+		cci_v4l2_subdev_fops.unlocked_ioctl = cam_cci_subdev_fops_ioctl;
+#ifdef CONFIG_COMPAT
+		cci_v4l2_subdev_fops.compat_ioctl32 =
+			cam_cci_subdev_fops_compat_ioctl;
+#endif
 		sd->devnode->fops = &cci_v4l2_subdev_fops;
 	}
 
 	return 0;
 }
 
-static int __init cam_cci_late_init(void)
+int cam_cci_late_init(void)
 {
 	return cam_cci_assign_fops();
 }
 
-static int __init cam_cci_init_module(void)
+int cam_cci_init_module(void)
 {
 	return platform_driver_register(&cci_driver);
 }
 
-static void __exit cam_cci_exit_module(void)
+void cam_cci_exit_module(void)
 {
 	platform_driver_unregister(&cci_driver);
 }
 
-module_init(cam_cci_init_module);
-late_initcall(cam_cci_late_init);
-module_exit(cam_cci_exit_module);
 MODULE_DESCRIPTION("MSM CCI driver");
 MODULE_LICENSE("GPL v2");

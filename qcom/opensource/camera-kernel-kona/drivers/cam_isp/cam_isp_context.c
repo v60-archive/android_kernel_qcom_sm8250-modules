@@ -117,7 +117,7 @@ static int __cam_isp_ctx_dump_event_record(
 
 	if (!cpu_addr || !buf_len || !offset || !ctx_isp) {
 		CAM_ERR(CAM_ISP, "Invalid args %pK %zu %pK %pK",
-			cpu_addr, buf_len, offset, ctx_isp);
+			(void *)cpu_addr, buf_len, offset, ctx_isp);
 		return -EINVAL;
 	}
 	for (i = 0; i < CAM_ISP_CTX_EVENT_MAX; i++) {
@@ -5893,10 +5893,10 @@ static int cam_isp_context_debug_register(void)
 		return -ENOMEM;
 	}
 
-	if (!debugfs_create_u32("enable_state_monitor_dump",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_u32("enable_state_monitor_dump",
 		0644,
 		isp_ctx_debug.dentry,
-		&isp_ctx_debug.enable_state_monitor_dump)) {
+		&isp_ctx_debug.enable_state_monitor_dump))) {
 		CAM_ERR(CAM_ISP, "failed to create enable_state_monitor_dump");
 		goto err;
 	}

@@ -8,6 +8,7 @@
 
 #include <linux/videodev2.h>
 #include <linux/types.h>
+#include <linux/stddef.h>
 #include <linux/ioctl.h>
 
 
@@ -474,7 +475,10 @@ struct cam_packet {
 	uint32_t                        num_patches;
 	uint32_t                        kmd_cmd_buf_index;
 	uint32_t                        kmd_cmd_buf_offset;
-	uint64_t                        payload[1];
+	union {
+		uint64_t payload[1];
+		__DECLARE_FLEX_ARRAY(uint64_t, payload_flex);
+	};
 
 };
 
@@ -752,7 +756,10 @@ struct cam_cmd_mem_region_info {
 struct cam_cmd_mem_regions {
 	uint32_t version;
 	uint32_t num_regions;
-	struct cam_cmd_mem_region_info map_info_array[1];
+	union {
+		struct cam_cmd_mem_region_info map_info_array[1];
+		__DECLARE_FLEX_ARRAY(struct cam_cmd_mem_region_info, map_info_array_flex);
+	};
 };
 
 /**
@@ -824,7 +831,10 @@ struct cam_reg_read_info {
 struct cam_reg_dump_out_buffer {
 	uint64_t   req_id;
 	uint32_t   bytes_written;
-	uint32_t   dump_data[1];
+	union {
+		uint32_t dump_data[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, dump_data_flex);
+	};
 };
 
 /**
@@ -842,7 +852,10 @@ struct cam_reg_dump_desc {
 	uint32_t                   dump_buffer_offset;
 	uint32_t                   dump_buffer_size;
 	uint32_t                   num_read_range;
-	struct cam_reg_read_info   read_range[1];
+	union {
+		struct cam_reg_read_info read_range[1];
+		__DECLARE_FLEX_ARRAY(struct cam_reg_read_info, read_range_flex);
+	};
 };
 
 /**
@@ -854,7 +867,10 @@ struct cam_reg_dump_desc {
  */
 struct cam_reg_dump_input_info {
 	uint32_t                   num_dump_sets;
-	uint32_t                   dump_set_offsets[1];
+	union {
+		uint32_t dump_set_offsets[1];
+		__DECLARE_FLEX_ARRAY(uint32_t, dump_set_offsets_flex);
+	};
 };
 
 /**

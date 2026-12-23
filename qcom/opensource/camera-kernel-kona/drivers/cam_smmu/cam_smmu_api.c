@@ -7,6 +7,8 @@
 #include <linux/dma-buf.h>
 #include <linux/dma-direction.h>
 #include <linux/of_platform.h>
+#include <linux/of_address.h>
+#include <linux/qcom-iommu-util.h>
 #include <linux/iommu.h>
 #include <linux/slab.h>
 #include <linux/dma-mapping.h>
@@ -14,9 +16,7 @@
 #include <linux/workqueue.h>
 #include <linux/genalloc.h>
 #include <linux/debugfs.h>
-#include <linux/dma-iommu.h>
 
-#include <soc/qcom/scm.h>
 #include <soc/qcom/secure_buffer.h>
 #include <media/cam_req_mgr.h>
 #include "cam_smmu_api.h"
@@ -339,7 +339,7 @@ static void cam_smmu_dump_monitor_array(
 		hrs = do_div(tmp, 24);
 
 		CAM_INFO(CAM_SMMU,
-		"**** %llu:%llu:%llu.%llu : Index[%d] [%s] : ion_fd=%d start=0x%x end=0x%x len=%u region=%d",
+		"**** %llu:%llu:%llu.%llu : Index[%d] [%s] : ion_fd=%d start=%pK end=0x%llx len=%u region=%d",
 		hrs, min, sec, ms,
 		index,
 		cb_info->monitor_entries[index].is_map ? "MAP" : "UNMAP",
@@ -429,7 +429,7 @@ static void cam_smmu_dump_cb_info(int idx)
 			&iommu_cb_set.cb_info[idx].smmu_buf_list, list) {
 			i++;
 			CAM_ERR(CAM_SMMU,
-				"%u. ion_fd=%d start=0x%x end=0x%x len=%u region=%d",
+				"%u. ion_fd=%d start=%pK end=0x%llx len=%u region=%d",
 				i, mapping->ion_fd, (void *)mapping->paddr,
 				((uint64_t)mapping->paddr +
 				(uint64_t)mapping->len),
@@ -526,7 +526,7 @@ end:
 	if (closest_mapping) {
 		buf_handle = GET_MEM_HANDLE(idx, closest_mapping->ion_fd);
 		CAM_INFO(CAM_SMMU,
-			"Closest map fd %d 0x%lx %llu-%llu 0x%lx-0x%lx buf=%pK mem %0x",
+			"Closest map fd %d 0x%lx %zu-%zu 0x%lx-0x%lx buf=%pK mem %0x",
 			closest_mapping->ion_fd, current_addr,
 			mapping->len, closest_mapping->len,
 			(unsigned long)closest_mapping->paddr,
@@ -1232,6 +1232,46 @@ get_addr_end:
 	return rc;
 }
 
+/* The firmware has to sit in its carveout at the physical address */
+static int cam_smmu_icp_fw_alloc(size_t fw_len)
+{
+	struct device_node *mem_node;
+	struct resource res;
+	int rc;
+
+	mem_node = of_parse_phandle(icp_fw.fw_dev->of_node, "memory-region", 0);
+	if (!mem_node) {
+		CAM_ERR(CAM_SMMU, "FW memory carveout not found");
+		return -ENOMEM;
+	}
+	rc = of_address_to_resource(mem_node, 0, &res);
+	of_node_put(mem_node);
+	if (rc) {
+		CAM_ERR(CAM_SMMU, "FW carveout resource rc=%d", rc);
+		return rc;
+	}
+	if (resource_size(&res) < fw_len) {
+		CAM_ERR(CAM_SMMU, "FW carveout %pa too small for %zu",
+			&res.start, fw_len);
+		return -ENOMEM;
+	}
+
+	icp_fw.fw_kva = ioremap_wc(res.start, fw_len);
+	if (!icp_fw.fw_kva) {
+		CAM_ERR(CAM_SMMU, "FW carveout map failed");
+		return -ENOMEM;
+	}
+	memset_io(icp_fw.fw_kva, 0, fw_len);
+	icp_fw.fw_dma_hdl = res.start;
+
+	return 0;
+}
+
+static void cam_smmu_icp_fw_free(void)
+{
+	iounmap(icp_fw.fw_kva);
+}
+
 int cam_smmu_alloc_firmware(int32_t smmu_hdl,
 	dma_addr_t *iova,
 	uintptr_t *cpuva,
@@ -1275,11 +1315,8 @@ int cam_smmu_alloc_firmware(int32_t smmu_hdl,
 	firmware_start = iommu_cb_set.cb_info[idx].firmware_info.iova_start;
 	CAM_DBG(CAM_SMMU, "Firmware area len from DT = %zu", firmware_len);
 
-	icp_fw.fw_kva = dma_alloc_coherent(icp_fw.fw_dev,
-		firmware_len,
-		&icp_fw.fw_dma_hdl,
-		GFP_KERNEL);
-	if (!icp_fw.fw_kva) {
+	rc = cam_smmu_icp_fw_alloc(firmware_len);
+	if (rc) {
 		CAM_ERR(CAM_SMMU, "FW memory alloc failed");
 		rc = -ENOMEM;
 		goto unlock_and_end;
@@ -1310,10 +1347,7 @@ int cam_smmu_alloc_firmware(int32_t smmu_hdl,
 	return rc;
 
 alloc_fail:
-	dma_free_coherent(icp_fw.fw_dev,
-		firmware_len,
-		icp_fw.fw_kva,
-		icp_fw.fw_dma_hdl);
+	cam_smmu_icp_fw_free();
 unlock_and_end:
 	mutex_unlock(&iommu_cb_set.cb_info[idx].lock);
 end:
@@ -1373,10 +1407,7 @@ int cam_smmu_dealloc_firmware(int32_t smmu_hdl)
 		rc = -EINVAL;
 	}
 
-	dma_free_coherent(icp_fw.fw_dev,
-		firmware_len,
-		icp_fw.fw_kva,
-		icp_fw.fw_dma_hdl);
+	cam_smmu_icp_fw_free();
 
 	icp_fw.fw_kva = 0;
 	icp_fw.fw_dma_hdl = 0;
@@ -1714,13 +1745,16 @@ int cam_smmu_reserve_sec_heap(int32_t smmu_hdl,
 
 	sec_heap_iova = iommu_cb_set.cb_info[idx].secheap_info.iova_start;
 	sec_heap_iova_len = iommu_cb_set.cb_info[idx].secheap_info.iova_len;
+	/* nents counts the DMA segments, orig_nents the CPU sg entries */
 	size = iommu_map_sg(iommu_cb_set.cb_info[idx].domain,
 		sec_heap_iova,
 		secheap_buf->table->sgl,
-		secheap_buf->table->nents,
+		secheap_buf->table->orig_nents,
 		IOMMU_READ | IOMMU_WRITE);
 	if (size != sec_heap_iova_len) {
-		CAM_ERR(CAM_SMMU, "IOMMU mapping failed");
+		CAM_ERR(CAM_SMMU, "IOMMU mapping failed %zd/%zu",
+			(ssize_t)size, sec_heap_iova_len);
+		rc = -ENOMEM;
 		goto err_unmap_sg;
 	}
 
@@ -1861,13 +1895,14 @@ static int cam_smmu_map_buffer_validate(struct dma_buf *buf,
 			goto err_unmap_sg;
 		}
 
-		size = iommu_map_sg(domain, iova, table->sgl, table->nents,
-				IOMMU_READ | IOMMU_WRITE);
+		size = iommu_map_sg(domain, iova, table->sgl,
+				table->orig_nents, IOMMU_READ | IOMMU_WRITE);
 
-		if (size < 0) {
-			CAM_ERR(CAM_SMMU, "IOMMU mapping failed");
+		if (size < *len_ptr) {
+			CAM_ERR(CAM_SMMU, "IOMMU mapping failed %zu/%zu",
+				size, *len_ptr);
 			rc = cam_smmu_free_iova(iova,
-				size, iommu_cb_set.cb_info[idx].handle);
+				*len_ptr, iommu_cb_set.cb_info[idx].handle);
 			if (rc)
 				CAM_ERR(CAM_SMMU, "IOVA free failed");
 			rc = -ENOMEM;
@@ -3341,7 +3376,8 @@ static void cam_smmu_deinit_cb(struct cam_context_bank_info *cb)
 		cb->domain = NULL;
 	}
 
-	if (cb->shared_support) {
+
+	if (cb->shared_support && cb->shared_mem_pool) {
 		gen_pool_destroy(cb->shared_mem_pool);
 		cb->shared_mem_pool = NULL;
 	}
@@ -3361,6 +3397,26 @@ static void cam_smmu_release_cb(struct platform_device *pdev)
 
 	devm_kfree(&pdev->dev, iommu_cb_set.cb_info);
 	iommu_cb_set.cb_num = 0;
+}
+
+static bool cam_smmu_discard_is_reserved(struct device *dev, dma_addr_t start,
+	size_t len)
+{
+	struct iommu_resv_region *region;
+	LIST_HEAD(resv);
+	bool found = false;
+
+	qcom_iommu_get_resv_regions(dev, &resv);
+	list_for_each_entry(region, &resv, list) {
+		if (start >= region->start &&
+			start + len <= region->start + region->length) {
+			found = true;
+			break;
+		}
+	}
+	iommu_put_resv_regions(dev, &resv);
+
+	return found;
 }
 
 static int cam_smmu_setup_cb(struct cam_context_bank_info *cb,
@@ -3427,11 +3483,20 @@ static int cam_smmu_setup_cb(struct cam_context_bank_info *cb,
 			goto end;
 		}
 
-		iommu_dma_enable_best_fit_algo(dev);
-
-		if (cb->discard_iova_start)
-			iommu_dma_reserve_iova(dev, cb->discard_iova_start,
+		/*
+		 * The discard window is the hole that the DT leaves between the
+		 * qcom,iommu-dma-addr-pool ranges.
+		 */
+		if (cb->discard_iova_start &&
+			!cam_smmu_discard_is_reserved(dev, cb->discard_iova_start,
+				cb->discard_iova_len)) {
+			CAM_ERR(CAM_SMMU,
+				"%s: discard [0x%llx 0x%zx] not reserved (split qcom,iommu-dma-addr-pool)",
+				cb->name, (u64)cb->discard_iova_start,
 				cb->discard_iova_len);
+			rc = -EINVAL;
+			goto end;
+		}
 
 		cb->state = CAM_SMMU_ATTACH;
 	} else {
@@ -3696,7 +3761,7 @@ static int cam_smmu_get_memory_regions_info(struct device_node *of_node,
 			(cb->discard_iova_len !=
 			cb->io_info.discard_iova_len)) {
 			CAM_ERR(CAM_SMMU,
-				"Mismatch Discard region specified, [0x%x 0x%x] [0x%x 0x%x]",
+				"Mismatch Discard region specified, [0x%llx 0x%zx] [0x%llx 0x%zx]",
 				cb->discard_iova_start,
 				cb->discard_iova_len,
 				cb->io_info.discard_iova_start,
@@ -3711,7 +3776,7 @@ static int cam_smmu_get_memory_regions_info(struct device_node *of_node,
 			(cb->discard_iova_start + cb->discard_iova_len >=
 			cb->io_info.iova_start + cb->io_info.iova_len)) {
 				CAM_ERR(CAM_SMMU,
-				"[%s] : Incorrect Discard region specified [0x%x 0x%x] in [0x%x 0x%x]",
+				"[%s] : Incorrect Discard region specified [0x%llx 0x%llx] in [0x%llx 0x%llx]",
 				cb->name,
 				cb->discard_iova_start,
 				cb->discard_iova_start + cb->discard_iova_len,
@@ -3722,7 +3787,7 @@ static int cam_smmu_get_memory_regions_info(struct device_node *of_node,
 			}
 
 			CAM_INFO(CAM_SMMU,
-				"[%s] : Discard region specified [0x%x 0x%x] in [0x%x 0x%x]",
+				"[%s] : Discard region specified [0x%llx 0x%llx] in [0x%llx 0x%llx]",
 				cb->name,
 				cb->discard_iova_start,
 				cb->discard_iova_start + cb->discard_iova_len,
@@ -3839,19 +3904,19 @@ static int cam_smmu_create_debug_fs(void)
 		return -ENOMEM;
 	}
 
-	if (!debugfs_create_bool("cb_dump_enable",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("cb_dump_enable",
 		0644,
 		iommu_cb_set.dentry,
-		&iommu_cb_set.cb_dump_enable)) {
+		&iommu_cb_set.cb_dump_enable))) {
 		CAM_ERR(CAM_SMMU,
 			"failed to create dump_enable_debug");
 		goto err;
 	}
 
-	if (!debugfs_create_bool("map_profile_enable",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("map_profile_enable",
 		0644,
 		iommu_cb_set.dentry,
-		&iommu_cb_set.map_profile_enable)) {
+		&iommu_cb_set.map_profile_enable))) {
 		CAM_ERR(CAM_SMMU,
 			"failed to create map_profile_enable");
 		goto err;
@@ -3946,17 +4011,15 @@ static struct platform_driver cam_smmu_driver = {
 	},
 };
 
-static int __init cam_smmu_init_module(void)
+int cam_smmu_init_module(void)
 {
 	return platform_driver_register(&cam_smmu_driver);
 }
 
-static void __exit cam_smmu_exit_module(void)
+void cam_smmu_exit_module(void)
 {
 	platform_driver_unregister(&cam_smmu_driver);
 }
 
-module_init(cam_smmu_init_module);
-module_exit(cam_smmu_exit_module);
 MODULE_DESCRIPTION("MSM Camera SMMU driver");
 MODULE_LICENSE("GPL v2");

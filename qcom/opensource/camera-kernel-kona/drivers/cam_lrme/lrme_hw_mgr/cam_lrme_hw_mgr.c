@@ -118,7 +118,7 @@ static int cam_lrme_mgr_util_packet_validate(struct cam_packet *packet,
 		return -EINVAL;
 	}
 
-	cmd_desc = (struct cam_cmd_buf_desc *)((uint8_t *)&packet->payload +
+	cmd_desc = (struct cam_cmd_buf_desc *)((uint8_t *)&packet->payload_flex +
 		packet->cmd_buf_offset);
 
 	for (i = 0; i < packet->num_cmd_buf; i++) {
@@ -156,7 +156,7 @@ static int cam_lrme_mgr_util_prepare_io_buffer(int32_t iommu_hdl,
 	num_in_buf = 0;
 	num_out_buf = 0;
 	io_cfg = (struct cam_buf_io_cfg *)((uint8_t *)
-		 &prepare->packet->payload +
+		 &prepare->packet->payload_flex +
 		 prepare->packet->io_configs_offset);
 
 	for (i = 0; i < prepare->packet->num_io_configs; i++) {
@@ -319,7 +319,7 @@ static int cam_lrme_mgr_util_prepare_hw_update_entries(
 	}
 
 	cmd_desc = (struct cam_cmd_buf_desc *)((uint8_t *)
-		&prepare->packet->payload + prepare->packet->cmd_buf_offset);
+		&prepare->packet->payload_flex + prepare->packet->cmd_buf_offset);
 
 	for (i = 0; i < prepare->packet->num_cmd_buf; i++) {
 		if (!cmd_desc[i].length)
@@ -1031,10 +1031,10 @@ static int cam_lrme_mgr_create_debugfs_entry(void)
 		return -ENOMEM;
 	}
 
-	if (!debugfs_create_bool("dump_register",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("dump_register",
 		0644,
 		g_lrme_hw_mgr.debugfs_entry.dentry,
-		&g_lrme_hw_mgr.debugfs_entry.dump_register)) {
+		&g_lrme_hw_mgr.debugfs_entry.dump_register))) {
 		CAM_ERR(CAM_LRME, "failed to create dump register entry");
 		rc = -ENOMEM;
 		goto err;

@@ -6,12 +6,12 @@
 #include <linux/device.h>
 #include <linux/platform_device.h>
 #include <linux/of.h>
-#include <linux/msm-bus.h>
 #include <linux/pm_opp.h>
 #include <linux/slab.h>
 #include <linux/module.h>
 
 #include "cam_cpas_hw.h"
+#include "cam_msm_bus.h"
 #include "cam_cpas_hw_intf.h"
 #include "cam_cpas_soc.h"
 
@@ -537,7 +537,7 @@ static int cam_cpas_util_translate_client_paths(
 			*path_data_type %= CAM_CPAS_MAX_GRAN_PATHS_PER_CLIENT;
 
 		if (*path_data_type >= CAM_CPAS_PATH_DATA_MAX) {
-			CAM_ERR(CAM_CPAS, "index Invalid: %d", path_data_type);
+			CAM_ERR(CAM_CPAS, "index Invalid: %d", *path_data_type);
 			return -EINVAL;
 		}
 	}
@@ -2003,10 +2003,10 @@ static int cam_cpas_util_create_debugfs(
 	if (!cpas_core->dentry)
 		return -ENOMEM;
 
-	if (!debugfs_create_bool("ahb_bus_scaling_disable",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("ahb_bus_scaling_disable",
 		0644,
 		cpas_core->dentry,
-		&cpas_core->ahb_bus_scaling_disable)) {
+		&cpas_core->ahb_bus_scaling_disable))) {
 		CAM_ERR(CAM_CPAS,
 			"failed to create ahb_bus_scaling_disable entry");
 		rc = -ENOMEM;

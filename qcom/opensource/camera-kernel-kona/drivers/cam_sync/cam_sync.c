@@ -53,7 +53,7 @@ int cam_sync_create(int32_t *sync_obj, const char *name)
 		idx = find_first_zero_bit(sync_dev->bitmap, CAM_SYNC_MAX_OBJS);
 		if (idx >= CAM_SYNC_MAX_OBJS) {
 			CAM_ERR(CAM_SYNC,
-				"Error: Unable to create sync idx = %d reached max!",
+				"Error: Unable to create sync idx = %ld reached max!",
 				idx);
 			cam_sync_print_fence_table();
 			return -ENOMEM;
@@ -1020,9 +1020,9 @@ static int cam_sync_create_debugfs(void)
 		return -ENOMEM;
 	}
 
-	if (!debugfs_create_bool("trigger_cb_without_switch",
+	if (!CAM_DEBUGFS_VOID_OK(debugfs_create_bool("trigger_cb_without_switch",
 		0644, sync_dev->dentry,
-		&trigger_cb_without_switch)) {
+		&trigger_cb_without_switch))) {
 		CAM_ERR(CAM_SYNC,
 			"failed to create trigger_cb_without_switch entry");
 		return -ENOMEM;
@@ -1087,9 +1087,10 @@ static int cam_sync_probe(struct platform_device *pdev)
 	sync_dev->vdev->fops     = &cam_sync_v4l2_fops;
 	sync_dev->vdev->ioctl_ops = &g_cam_sync_ioctl_ops;
 	sync_dev->vdev->minor     = -1;
-	sync_dev->vdev->vfl_type  = VFL_TYPE_GRABBER;
+	sync_dev->vdev->vfl_type  = VFL_TYPE_VIDEO;
+	sync_dev->vdev->device_caps |= V4L2_CAP_VIDEO_CAPTURE;
 	rc = video_register_device(sync_dev->vdev,
-		VFL_TYPE_GRABBER, -1);
+		VFL_TYPE_VIDEO, -1);
 	if (rc < 0)
 		goto v4l2_fail;
 
@@ -1162,7 +1163,7 @@ static struct platform_driver cam_sync_driver = {
 	},
 };
 
-static int __init cam_sync_init(void)
+int cam_sync_init(void)
 {
 	int rc;
 
@@ -1173,7 +1174,7 @@ static int __init cam_sync_init(void)
 	return platform_driver_register(&cam_sync_driver);
 }
 
-static void __exit cam_sync_exit(void)
+void cam_sync_exit(void)
 {
 	int idx;
 
@@ -1184,7 +1185,5 @@ static void __exit cam_sync_exit(void)
 	kfree(sync_dev);
 }
 
-module_init(cam_sync_init);
-module_exit(cam_sync_exit);
 MODULE_DESCRIPTION("Camera sync driver");
 MODULE_LICENSE("GPL v2");

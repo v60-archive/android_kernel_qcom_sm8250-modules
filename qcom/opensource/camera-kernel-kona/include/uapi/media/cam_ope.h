@@ -208,7 +208,10 @@ struct ope_clk_bw_request_v2 {
 	uint32_t rt_flag;
 	uint32_t reserved;
 	uint32_t num_paths;
-	struct cam_axi_per_path_bw_vote   axi_path[1];
+	union {
+		struct cam_axi_per_path_bw_vote axi_path[1];
+		__DECLARE_FLEX_ARRAY(struct cam_axi_per_path_bw_vote, axi_path_flex);
+	};
 };
 
 /**

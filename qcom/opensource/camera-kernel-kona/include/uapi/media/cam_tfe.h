@@ -217,7 +217,10 @@ struct cam_isp_tfe_in_port_info {
 	uint32_t                        sensor_fps;
 	uint32_t                        init_frame_drop;
 	uint32_t                        num_out_res;
-	struct cam_isp_tfe_out_port_info    data[1];
+	union {
+		struct cam_isp_tfe_out_port_info data[1];
+		__DECLARE_FLEX_ARRAY(struct cam_isp_tfe_out_port_info, data_flex);
+	};
 };
 
 /**
@@ -274,7 +277,10 @@ struct cam_isp_tfe_port_hfr_config {
 struct cam_isp_tfe_resource_hfr_config {
 	uint32_t                       num_ports;
 	uint32_t                       reserved;
-	struct cam_isp_tfe_port_hfr_config port_hfr_config[1];
+	union {
+		struct cam_isp_tfe_port_hfr_config port_hfr_config[1];
+		__DECLARE_FLEX_ARRAY(struct cam_isp_tfe_port_hfr_config, port_hfr_config_flex);
+	};
 } __attribute__((packed));
 
 /**
@@ -306,7 +312,10 @@ struct cam_isp_tfe_dual_stripe_config {
 struct cam_isp_tfe_dual_config {
 	uint32_t                               num_ports;
 	uint32_t                               reserved;
-	struct cam_isp_tfe_dual_stripe_config  stripes[1];
+	union {
+		struct cam_isp_tfe_dual_stripe_config stripes[1];
+		__DECLARE_FLEX_ARRAY(struct cam_isp_tfe_dual_stripe_config, stripes_flex);
+	};
 } __attribute__((packed));
 
 /**
@@ -329,7 +338,10 @@ struct cam_isp_tfe_clock_config {
 	uint32_t                       num_rdi;
 	uint64_t                       left_pix_hz;
 	uint64_t                       right_pix_hz;
-	uint64_t                       rdi_hz[1];
+	union {
+		uint64_t rdi_hz[1];
+		__DECLARE_FLEX_ARRAY(uint64_t, rdi_hz_flex);
+	};
 } __attribute__((packed));
 
 /**
@@ -354,7 +366,10 @@ struct cam_isp_tfe_csid_clock_config {
 struct cam_isp_tfe_bw_config_v2 {
 	uint32_t                             usage_type;
 	uint32_t                             num_paths;
-	struct cam_axi_per_path_bw_vote      axi_path[1];
+	union {
+		struct cam_axi_per_path_bw_vote axi_path[1];
+		__DECLARE_FLEX_ARRAY(struct cam_axi_per_path_bw_vote, axi_path_flex);
+	};
 } __attribute__((packed));
 
 /**

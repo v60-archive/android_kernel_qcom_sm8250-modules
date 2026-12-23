@@ -155,8 +155,7 @@ static int cam_sensor_init_subdev_params(struct cam_sensor_ctrl_t *s_ctrl)
 	return rc;
 }
 
-static int32_t cam_sensor_driver_i2c_probe(struct i2c_client *client,
-	const struct i2c_device_id *id)
+static int32_t cam_sensor_driver_i2c_probe(struct i2c_client *client)
 {
 	int32_t rc = 0;
 	int i = 0;
@@ -263,7 +262,7 @@ static int cam_sensor_platform_remove(struct platform_device *pdev)
 	return 0;
 }
 
-static int cam_sensor_driver_i2c_remove(struct i2c_client *client)
+static void cam_sensor_driver_i2c_remove(struct i2c_client *client)
 {
 	int                        i;
 	struct cam_sensor_ctrl_t  *s_ctrl = i2c_get_clientdata(client);
@@ -271,7 +270,7 @@ static int cam_sensor_driver_i2c_remove(struct i2c_client *client)
 
 	if (!s_ctrl) {
 		CAM_ERR(CAM_SENSOR, "sensor device is NULL");
-		return 0;
+		return;
 	}
 
 	CAM_INFO(CAM_SENSOR, "i2c remove invoked");
@@ -287,7 +286,6 @@ static int cam_sensor_driver_i2c_remove(struct i2c_client *client)
 	v4l2_set_subdevdata(&(s_ctrl->v4l2_dev_str.sd), NULL);
 	kfree(s_ctrl);
 
-	return 0;
 }
 
 static const struct of_device_id cam_sensor_driver_dt_match[] = {
@@ -395,14 +393,14 @@ static const struct i2c_device_id i2c_id[] = {
 
 static struct i2c_driver cam_sensor_driver_i2c = {
 	.id_table = i2c_id,
-	.probe = cam_sensor_driver_i2c_probe,
+	.probe_new = cam_sensor_driver_i2c_probe,
 	.remove = cam_sensor_driver_i2c_remove,
 	.driver = {
 		.name = SENSOR_DRIVER_I2C,
 	},
 };
 
-static int __init cam_sensor_driver_init(void)
+int cam_sensor_driver_init(void)
 {
 	int32_t rc = 0;
 
@@ -420,13 +418,11 @@ static int __init cam_sensor_driver_init(void)
 	return rc;
 }
 
-static void __exit cam_sensor_driver_exit(void)
+void cam_sensor_driver_exit(void)
 {
 	platform_driver_unregister(&cam_sensor_platform_driver);
 	i2c_del_driver(&cam_sensor_driver_i2c);
 }
 
-module_init(cam_sensor_driver_init);
-module_exit(cam_sensor_driver_exit);
 MODULE_DESCRIPTION("cam_sensor_driver");
 MODULE_LICENSE("GPL v2");
