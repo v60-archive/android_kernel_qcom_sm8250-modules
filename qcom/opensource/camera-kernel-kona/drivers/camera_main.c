@@ -17,6 +17,12 @@ struct camera_initcall {
 
 #define CAM_INITCALL(i, e) { #i, i, e }
 
+#ifdef CONFIG_MACH_LGE
+extern int lge_regulator_mode_change_init(void);
+extern void lge_regulator_mode_change_exit(void);
+extern int camera_class_init(void);
+extern void camera_class_exit(void);
+#endif
 extern int cam_req_mgr_init(void);
 extern void cam_req_mgr_exit(void);
 extern int cam_sync_init(void);
@@ -85,6 +91,11 @@ extern int cam_req_mgr_late_init(void);
 extern int cam_cci_late_init(void);
 
 static const struct camera_initcall camera_initcalls[] = {
+#ifdef CONFIG_MACH_LGE
+	CAM_INITCALL(lge_regulator_mode_change_init,
+		lge_regulator_mode_change_exit),
+	CAM_INITCALL(camera_class_init, camera_class_exit),
+#endif
 	CAM_INITCALL(cam_req_mgr_init, cam_req_mgr_exit),
 	CAM_INITCALL(cam_sync_init, cam_sync_exit),
 	CAM_INITCALL(cam_smmu_init_module, cam_smmu_exit_module),

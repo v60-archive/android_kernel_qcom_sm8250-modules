@@ -142,3 +142,9 @@ camera-y += drivers/cam_cust/cam_custom_hw_mgr/cam_custom_csid/cam_custom_csid_d
 camera-y += drivers/cam_cust/cam_custom_hw_mgr/cam_custom_hw_mgr.o
 camera-y += drivers/cam_cust/cam_custom_dev.o
 camera-y += drivers/cam_cust/cam_custom_context.o
+
+ccflags-$(CONFIG_MACH_LGE) += -DCONFIG_MACH_KONA_TIMELM=1
+camera-$(CONFIG_MACH_LGE) += drivers/camera_class/camera_class.o
+camera-$(CONFIG_MACH_LGE) += drivers/lge_lrmc/lge_regulator_mode_change.o
+camera-$(CONFIG_MACH_LGE) += drivers/cam_sensor_module/cam_actuator/lgit_onsemi/lgit_onsemi_actuator_utils.o
+camera-$(CONFIG_MACH_LGE) += drivers/cam_sensor_module/cam_ois/lgit_onsemi/lgit_s5kgw1_onsemi_ois.o

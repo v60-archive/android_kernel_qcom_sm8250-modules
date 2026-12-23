@@ -13,10 +13,6 @@
 #include "cam_common_util.h"
 #include "cam_packet_util.h"
 
-#ifdef CONFIG_MACH_KONA_TIMELM
-#include <soc/qcom/lge/board_lge.h>
-#endif
-
 static void cam_sensor_update_req_mgr(
 	struct cam_sensor_ctrl_t *s_ctrl,
 	struct cam_packet *csl_packet)
@@ -777,7 +773,7 @@ int cam_sensor_match_id(struct cam_sensor_ctrl_t *s_ctrl)
 		chipid, slave_info->sensor_id);
 
 #ifdef CONFIG_MACH_KONA_TIMELM
-	if (!lge_get_qemmode_boot() && slave_info->sensor_id == 0x6d) {
+	if (slave_info->sensor_id == 0x6d) {
 		if(chipid != 0x6d)
 			CAM_ERR(CAM_SENSOR, "failed to read sensor id!. read id: 0x%x", chipid);
 		return 0;

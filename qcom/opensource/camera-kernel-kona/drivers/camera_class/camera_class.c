@@ -22,18 +22,16 @@ struct class* get_camera_class(void) {
 }
 EXPORT_SYMBOL_GPL(get_camera_class);
 
-static int __init camera_class_init(void) {
+int camera_class_init(void) {
 	camera_class = class_create(THIS_MODULE, "camera");
 	if (IS_ERR(camera_class))
 		return PTR_ERR(camera_class);
 	return 0;
 }
 
-static void __exit camera_class_exit(void) {
+void camera_class_exit(void) {
 	if(camera_class)
 		class_destroy(camera_class);
 }
 
-subsys_initcall(camera_class_init);
-module_exit(camera_class_exit);
 MODULE_LICENSE("GPL");
