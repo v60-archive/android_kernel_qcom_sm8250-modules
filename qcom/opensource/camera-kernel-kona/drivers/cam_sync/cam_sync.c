@@ -13,7 +13,7 @@
 #include "cam_debug_util.h"
 #include "cam_common_util.h"
 
-#ifdef CONFIG_MSM_GLOBAL_SYNX
+#if IS_REACHABLE(CONFIG_MSM_GLOBAL_SYNX)
 #include <synx_api.h>
 #endif
 struct sync_device *sync_dev;
@@ -1031,7 +1031,7 @@ static int cam_sync_create_debugfs(void)
 	return 0;
 }
 
-#ifdef CONFIG_MSM_GLOBAL_SYNX
+#if IS_REACHABLE(CONFIG_MSM_GLOBAL_SYNX)
 static void cam_sync_register_synx_bind_ops(void)
 {
 	int rc = 0;
@@ -1118,7 +1118,7 @@ static int cam_sync_probe(struct platform_device *pdev)
 
 	trigger_cb_without_switch = false;
 	cam_sync_create_debugfs();
-#ifdef CONFIG_MSM_GLOBAL_SYNX
+#if IS_REACHABLE(CONFIG_MSM_GLOBAL_SYNX)
 	cam_sync_register_synx_bind_ops();
 #endif
 	return rc;

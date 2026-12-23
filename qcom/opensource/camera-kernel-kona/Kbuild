@@ -6,6 +6,7 @@ ccflags-y += -DCONFIG_SPECTRA_CAMERA_KONA=1 -DCONFIG_SPECTRA_CAMERA=1
 cam_include_dirs := $(sort $(dir $(shell find $(CAM)/drivers -name '*.h')))
 ccflags-y += -I$(CAM)/include/uapi -I$(CAM)/include
 ccflags-y += $(addprefix -I,$(cam_include_dirs))
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/synx
 
 obj-$(CONFIG_QCOM_KONA_CAMERA) += camera.o
 
