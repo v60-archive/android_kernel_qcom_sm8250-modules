@@ -213,7 +213,11 @@ struct cvp_hfi_cmd_sys_set_property_packet {
 	u32 size;
 	u32 packet_type;
 	u32 num_properties;
-	u32 rg_property_data[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u32 rg_property_data[1];
+		__DECLARE_FLEX_ARRAY(u32, rg_property_data_flex);
+	};
 };
 
 struct cvp_hfi_cmd_sys_get_property_packet {
@@ -478,7 +482,11 @@ struct cvp_hfi_msg_sys_debug_packet {
 	u32 msg_size;
 	u32 time_stamp_hi;
 	u32 time_stamp_lo;
-	u8 rg_msg_data[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u8 rg_msg_data[1];
+		__DECLARE_FLEX_ARRAY(u8, rg_msg_data_flex);
+	};
 };
 
 struct cvp_hfi_packet_header {
@@ -488,7 +496,11 @@ struct cvp_hfi_packet_header {
 
 struct cvp_hfi_sfr_struct {
 	u32 bufSize;
-	u8 rg_data[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u8 rg_data[1];
+		__DECLARE_FLEX_ARRAY(u8, rg_data_flex);
+	};
 };
 
 struct cvp_hfi_cmd_sys_test_ssr_packet {
@@ -530,5 +542,7 @@ struct cvp_hfi_msg_dme_pkt {
 	u32 processheight;
 	u32 confidence;
 } __packed;
+
+#define SMEM_IMAGE_VERSION_TABLE	469
 
 #endif

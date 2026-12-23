@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-only
+CVP := $(srctree)/$(src)
+
+ccflags-y += -DCONFIG_MSM_CVP_V4L2=1
+ccflags-y += -I$(CVP)/include/uapi -I$(CVP)/include -I$(CVP)/msm/cvp
+# msm_media_info.h
+ccflags-y += -I$(CVP)/../video-driver-kona/include/uapi -I$(CVP)/../video-driver-kona/include
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/synx
+
+obj-$(CONFIG_QCOM_KONA_CVP) += msm-cvp.o
+
+msm-cvp-y := msm/cvp/msm_v4l2_cvp.o
+msm-cvp-y += msm/cvp/msm_v4l2_private.o
+msm-cvp-y += msm/cvp/msm_cvp_platform.o
+msm-cvp-y += msm/cvp/msm_cvp_common.o
+msm-cvp-y += msm/cvp/msm_cvp_core.o
+msm-cvp-y += msm/cvp/msm_cvp.o
+msm-cvp-y += msm/cvp/msm_cvp_bus_icc.o
+msm-cvp-y += msm/cvp/msm_cvp_synx.o
+msm-cvp-y += msm/cvp/msm_smem.o
+msm-cvp-y += msm/cvp/msm_cvp_debug.o
+msm-cvp-y += msm/cvp/msm_cvp_res_parse.o
+msm-cvp-y += msm/cvp/cvp_hfi.o
+msm-cvp-y += msm/cvp/hfi_response_handler.o
+msm-cvp-y += msm/cvp/hfi_packetization.o
+msm-cvp-y += msm/cvp/cvp_core_hfi.o
+msm-cvp-y += msm/cvp/msm_cvp_clocks.o
+msm-cvp-y += msm/cvp/msm_cvp_dsp.o

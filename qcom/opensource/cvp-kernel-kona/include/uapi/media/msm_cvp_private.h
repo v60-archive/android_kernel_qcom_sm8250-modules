@@ -11,6 +11,9 @@
 #define HFI_MAX_PLANES 4
 
 /* VIDIOC private cvp command */
+#ifndef BASE_VIDIOC_PRIVATE_CVP
+#define BASE_VIDIOC_PRIVATE_CVP (BASE_VIDIOC_PRIVATE + 1)
+#endif
 #define VIDIOC_CVP_CMD \
 		_IOWR('V', BASE_VIDIOC_PRIVATE_CVP, struct cvp_kmd_arg)
 

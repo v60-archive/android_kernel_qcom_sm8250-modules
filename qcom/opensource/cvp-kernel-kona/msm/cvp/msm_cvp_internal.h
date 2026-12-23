@@ -13,13 +13,12 @@
 #include <linux/completion.h>
 #include <linux/wait.h>
 #include <linux/workqueue.h>
-#include <linux/msm-bus.h>
-#include <linux/msm-bus-board.h>
 #include <linux/kref.h>
 #include <linux/cdev.h>
 #include <linux/slab.h>
 #include <linux/kthread.h>
 #include <linux/dma-mapping.h>
+#include "msm_cvp_bus_icc.h"
 #include "msm_cvp_core.h"
 #include <media/msm_media_info.h>
 #include <media/msm_cvp_private.h>

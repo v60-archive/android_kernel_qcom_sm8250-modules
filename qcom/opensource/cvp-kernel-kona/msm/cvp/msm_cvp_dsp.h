@@ -92,5 +92,8 @@ int cvp_dsp_deregister_buffer(uint32_t session_id, uint32_t buff_fd,
 			uint32_t buff_offset, uint32_t buff_index,
 			uint32_t buff_fd_iova);
 
+int cvp_dsp_device_init(void);
+void cvp_dsp_device_exit(void);
+
 #endif // MSM_CVP_DSP_H
 

@@ -55,7 +55,7 @@ int cvp_create_pkt_cmd_sys_debug_config(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_DEBUG_CONFIG;
-	hfi = (struct cvp_hfi_debug_config *) &pkt->rg_property_data[1];
+	hfi = (struct cvp_hfi_debug_config *) &pkt->rg_property_data_flex[1];
 	hfi->debug_config = mode;
 	hfi->debug_mode = HFI_DEBUG_MODE_QUEUE;
 	if (msm_cvp_fw_debug_mode
@@ -78,9 +78,9 @@ int cvp_create_pkt_cmd_sys_coverage_config(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_CONFIG_COVERAGE;
-	pkt->rg_property_data[1] = mode;
+	pkt->rg_property_data_flex[1] = mode;
 	dprintk(CVP_DBG, "Firmware coverage mode %d\n",
-			pkt->rg_property_data[1]);
+			pkt->rg_property_data_flex[1]);
 	return 0;
 }
 
@@ -98,9 +98,9 @@ int cvp_create_pkt_cmd_sys_set_idle_indicator(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_IDLE_INDICATOR;
-	pkt->rg_property_data[1] = mode;
+	pkt->rg_property_data_flex[1] = mode;
 	dprintk(CVP_DBG, "Firmware idle indicator mode %d\n",
-			pkt->rg_property_data[1]);
+			pkt->rg_property_data_flex[1]);
 	return 0;
 }
 
@@ -236,7 +236,7 @@ static int create_pkt_cmd_sys_ubwc_config(
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_UBWC_CONFIG;
 	hfi = (struct cvp_hfi_cmd_sys_set_ubwc_config_packet_type *)
-		&pkt->rg_property_data[1];
+		&pkt->rg_property_data_flex[1];
 
 	hfi->max_channels = ubwc_config->max_channels;
 	hfi->override_bit_info.max_channel_override =
@@ -292,7 +292,7 @@ int cvp_create_pkt_cmd_sys_power_control(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_CODEC_POWER_PLANE_CTRL;
-	hfi = (struct cvp_hfi_enable *) &pkt->rg_property_data[1];
+	hfi = (struct cvp_hfi_enable *) &pkt->rg_property_data_flex[1];
 	hfi->enable = enable;
 	return 0;
 }

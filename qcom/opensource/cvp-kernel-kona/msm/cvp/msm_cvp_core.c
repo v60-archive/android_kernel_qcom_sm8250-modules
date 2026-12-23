@@ -13,6 +13,7 @@
 #include "msm_cvp_common.h"
 #include <linux/delay.h>
 #include "cvp_hfi_api.h"
+#include "msm_cvp_synx.h"
 #include "msm_cvp_clocks.h"
 #include <linux/dma-buf.h>
 #include <uapi/media/msm_media_info.h>
@@ -303,7 +304,7 @@ void *msm_cvp_open(int core_id, int session_type)
 
 	kref_init(&inst->kref);
 
-	synx_initialize(NULL);
+	cvp_synx_get();
 
 	inst->session_type = session_type;
 	inst->state = MSM_CVP_CORE_UNINIT_DONE;
@@ -356,7 +357,7 @@ fail_init:
 	DEINIT_MSM_CVP_LIST(&inst->cvpdspbufs);
 	DEINIT_MSM_CVP_LIST(&inst->frames);
 
-	synx_uninitialize();
+	cvp_synx_put();
 
 	kfree(inst);
 	inst = NULL;
@@ -418,7 +419,7 @@ int msm_cvp_destroy(struct msm_cvp_inst *inst)
 	list_del(&inst->list);
 	mutex_unlock(&core->lock);
 
-	synx_uninitialize();
+	cvp_synx_put();
 
 	DEINIT_MSM_CVP_LIST(&inst->persistbufs);
 	DEINIT_MSM_CVP_LIST(&inst->cvpcpubufs);

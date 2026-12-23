@@ -3,10 +3,8 @@
  * Copyright (c) 2018-2020, The Linux Foundation. All rights reserved.
  */
 
-#include <asm/dma-iommu.h>
 #include <asm/memory.h>
 #include <linux/clk/qcom.h>
-#include <linux/coresight-stm.h>
 #include <linux/delay.h>
 #include <linux/devfreq.h>
 #include <linux/hash.h>
@@ -21,10 +19,12 @@
 #include <linux/workqueue.h>
 #include <linux/platform_device.h>
 #include <linux/soc/qcom/llcc-qcom.h>
-#include <soc/qcom/scm.h>
+#include <linux/qcom_scm.h>
+#include <linux/firmware.h>
+#include <linux/of_address.h>
+#include <linux/soc/qcom/mdt_loader.h>
 #include <soc/qcom/socinfo.h>
 #include <linux/soc/qcom/smem.h>
-#include <soc/qcom/subsystem_restart.h>
 #include <linux/dma-mapping.h>
 #include <linux/reset.h>
 #include "hfi_packetization.h"
@@ -1307,15 +1307,13 @@ static int __tzbsp_set_cvp_state(enum tzbsp_subsys_state state)
 {
 	int tzbsp_rsp = 0;
 	int rc = 0;
-	struct scm_desc desc = {0};
 
-	desc.args[0] = state;
-	desc.args[1] = TZBSP_CVP_PAS_ID;
-	desc.arginfo = SCM_ARGS(2);
-
-	rc = scm_call2(SCM_SIP_FNID(SCM_SVC_BOOT,
-			TZBSP_PIL_SET_STATE), &desc);
-	tzbsp_rsp = desc.ret[0];
+	/* a positive value is the TZ response */
+	rc = qcom_scm_set_remote_state(state, TZBSP_CVP_PAS_ID);
+	if (rc > 0) {
+		tzbsp_rsp = rc;
+		rc = 0;
+	}
 
 	if (rc) {
 		dprintk(CVP_ERR, "Failed scm_call %d\n", rc);
@@ -2296,14 +2294,9 @@ static int iris_hfi_core_init(void *device)
 	__set_ubwc_config(device);
 	__sys_set_idle_indicator(device, true);
 
-	if (dev->res->pm_qos_latency_us) {
-#ifdef CONFIG_SMP
-		dev->qos.type = PM_QOS_REQ_AFFINE_IRQ;
-		dev->qos.irq = dev->cvp_hal_data->irq;
-#endif
-		pm_qos_add_request(&dev->qos, PM_QOS_CPU_DMA_LATENCY,
+	if (dev->res->pm_qos_latency_us)
+		cpu_latency_qos_add_request(&dev->qos,
 				dev->res->pm_qos_latency_us);
-	}
 
 	rc = __dsp_send_hfi_queue(device);
 	if (rc)
@@ -2337,8 +2330,8 @@ static int iris_hfi_core_release(void *dev)
 	mutex_lock(&device->lock);
 	dprintk(CVP_WARN, "Core releasing\n");
 	if (device->res->pm_qos_latency_us &&
-		pm_qos_request_active(&device->qos))
-		pm_qos_remove_request(&device->qos);
+		cpu_latency_qos_request_active(&device->qos))
+		cpu_latency_qos_remove_request(&device->qos);
 
 	__resume(device);
 	__set_state(device, IRIS_STATE_DEINIT);
@@ -2960,7 +2953,7 @@ static void print_sfr_message(struct iris_hfi_device *device)
 		 * SFR isn't guaranteed to be NULL terminated
 		 */
 		if (p == NULL)
-			vsfr->rg_data[vsfr_size - 1] = '\0';
+			vsfr->rg_data_flex[vsfr_size - 1] = '\0';
 
 		dprintk(CVP_ERR, "SFR Message from FW: %s\n",
 				vsfr->rg_data);
@@ -3031,8 +3024,8 @@ static void __flush_debug_queue(struct iris_hfi_device *device, u8 *packet)
 			 * from the message fixes this to print it in a single
 			 * line.
 			 */
-			pkt->rg_msg_data[pkt->msg_size-1] = '\0';
-			dprintk(log_level, "%s", &pkt->rg_msg_data[1]);
+			pkt->rg_msg_data_flex[pkt->msg_size-1] = '\0';
+			dprintk(log_level, "%s", &pkt->rg_msg_data_flex[1]);
 		}
 	}
 #undef SKIP_INVALID_PKT
@@ -3420,7 +3413,7 @@ static int __init_regs_and_interrupts(struct iris_hfi_device *device,
 
 	hal->irq = res->irq;
 	hal->firmware_base = res->firmware_base;
-	hal->register_base = devm_ioremap_nocache(&res->pdev->dev,
+	hal->register_base = devm_ioremap(&res->pdev->dev,
 			res->register_base, res->register_size);
 	hal->register_size = res->register_size;
 	if (!hal->register_base) {
@@ -3568,13 +3561,13 @@ static inline void __disable_unprepare_clks(struct iris_hfi_device *device)
 	iris_hfi_for_each_clock_reverse(device, cl) {
 		dprintk(CVP_DBG, "Clock: %s disable and unprepare\n",
 				cl->name);
-		rc = clk_set_flags(cl->clk, CLKFLAG_NORETAIN_PERIPH);
+		rc = qcom_clk_set_flags(cl->clk, CLKFLAG_NORETAIN_PERIPH);
 		if (rc) {
 			dprintk(CVP_WARN,
 				"Failed set flag NORETAIN_PERIPH %s\n",
 					cl->name);
 		}
-		rc = clk_set_flags(cl->clk, CLKFLAG_NORETAIN_MEM);
+		rc = qcom_clk_set_flags(cl->clk, CLKFLAG_NORETAIN_MEM);
 		if (rc) {
 			dprintk(CVP_WARN,
 				"Failed set flag NORETAIN_MEM %s\n",
@@ -3638,13 +3631,13 @@ static inline int __prepare_enable_clks(struct iris_hfi_device *device)
 		if (cl->has_scaling)
 			clk_set_rate(cl->clk, clk_round_rate(cl->clk, 0));
 
-		rc = clk_set_flags(cl->clk, CLKFLAG_RETAIN_PERIPH);
+		rc = qcom_clk_set_flags(cl->clk, CLKFLAG_RETAIN_PERIPH);
 		if (rc) {
 			dprintk(CVP_WARN,
 				"Failed set flag RETAIN_PERIPH %s\n",
 					cl->name);
 		}
-		rc = clk_set_flags(cl->clk, CLKFLAG_RETAIN_MEM);
+		rc = qcom_clk_set_flags(cl->clk, CLKFLAG_RETAIN_MEM);
 		if (rc) {
 			dprintk(CVP_WARN,
 				"Failed set flag RETAIN_MEM %s\n",
@@ -3732,8 +3725,8 @@ static int __init_bus(struct iris_hfi_device *device)
 				dev_name(bus->dev));
 		dev_set_drvdata(bus->dev, device);
 
-		bus->client = msm_bus_scale_register(bus->master, bus->slave,
-				bus->name, false);
+		bus->client = msm_bus_scale_register(&device->res->pdev->dev,
+				bus->name);
 		if (IS_ERR_OR_NULL(bus->client)) {
 			rc = PTR_ERR(bus->client) ?: -EBADHANDLE;
 			dprintk(CVP_ERR, "Failed to register bus %s: %d\n",
@@ -3941,7 +3934,6 @@ static int __protect_cp_mem(struct iris_hfi_device *device)
 	unsigned int resp = 0;
 	int rc = 0;
 	struct context_bank_info *cb;
-	struct scm_desc desc = {0};
 
 	if (!device)
 		return -EINVAL;
@@ -3953,17 +3945,14 @@ static int __protect_cp_mem(struct iris_hfi_device *device)
 
 	list_for_each_entry(cb, &device->res->context_banks, list) {
 		if (!strcmp(cb->name, "cvp_hlos")) {
-			desc.args[1] = memprot.cp_size =
-				cb->addr_range.start;
+			memprot.cp_size = cb->addr_range.start;
 			dprintk(CVP_DBG, "%s memprot.cp_size: %#x\n",
 				__func__, memprot.cp_size);
 		}
 
 		if (!strcmp(cb->name, "cvp_sec_nonpixel")) {
-			desc.args[2] = memprot.cp_nonpixel_start =
-				cb->addr_range.start;
-			desc.args[3] = memprot.cp_nonpixel_size =
-				cb->addr_range.size;
+			memprot.cp_nonpixel_start = cb->addr_range.start;
+			memprot.cp_nonpixel_size = cb->addr_range.size;
 			dprintk(CVP_DBG,
 				"%s memprot.cp_nonpixel_start: %#x size: %#x\n",
 				__func__, memprot.cp_nonpixel_start,
@@ -3971,9 +3960,7 @@ static int __protect_cp_mem(struct iris_hfi_device *device)
 		}
 	}
 
-	desc.arginfo = SCM_ARGS(4);
 	rc = 0;
-	resp = desc.ret[0];
 
 	if (rc) {
 		dprintk(CVP_ERR, "Failed to protect memory(%d) response: %d\n",
@@ -4418,8 +4405,8 @@ static inline int __suspend(struct iris_hfi_device *device)
 	dprintk(CVP_PROF, "Entering suspend\n");
 
 	if (device->res->pm_qos_latency_us &&
-		pm_qos_request_active(&device->qos))
-		pm_qos_remove_request(&device->qos);
+		cpu_latency_qos_request_active(&device->qos))
+		cpu_latency_qos_remove_request(&device->qos);
 
 	rc = __tzbsp_set_cvp_state(TZ_SUBSYS_STATE_SUSPEND);
 	if (rc) {
@@ -4581,14 +4568,9 @@ static inline int __resume(struct iris_hfi_device *device)
 	 */
 	__set_threshold_registers(device);
 
-	if (device->res->pm_qos_latency_us) {
-#ifdef CONFIG_SMP
-		device->qos.type = PM_QOS_REQ_AFFINE_IRQ;
-		device->qos.irq = device->cvp_hal_data->irq;
-#endif
-		pm_qos_add_request(&device->qos, PM_QOS_CPU_DMA_LATENCY,
+	if (device->res->pm_qos_latency_us)
+		cpu_latency_qos_add_request(&device->qos,
 				device->res->pm_qos_latency_us);
-	}
 
 	__sys_set_debug(device, msm_cvp_fw_debug);
 
@@ -4611,6 +4593,63 @@ err_set_cvp_state:
 err_iris_power_on:
 	dprintk(CVP_ERR, "Failed to resume from power collapse\n");
 	return rc;
+}
+
+static int __cvp_fw_load(struct iris_hfi_device *device)
+{
+	struct device *dev = &device->res->pdev->dev;
+	const struct firmware *fw;
+	struct device_node *node;
+	struct resource res;
+	char name[64];
+	void *va;
+	int rc;
+
+	node = of_parse_phandle(dev->of_node, "memory-region", 0);
+	if (!node) {
+		dprintk(CVP_ERR, "%s: no memory-region\n", __func__);
+		return -EINVAL;
+	}
+	rc = of_address_to_resource(node, 0, &res);
+	of_node_put(node);
+	if (rc)
+		return rc;
+
+	snprintf(name, sizeof(name), "%s.mdt", device->res->fw_name);
+	rc = request_firmware(&fw, name, dev);
+	if (rc) {
+		dprintk(CVP_ERR, "%s: request_firmware(%s) %d\n", __func__, name, rc);
+		return rc;
+	}
+
+	va = memremap(res.start, resource_size(&res), MEMREMAP_WC);
+	if (!va) {
+		release_firmware(fw);
+		return -ENOMEM;
+	}
+
+	/* checks the image size against the region */
+	rc = qcom_mdt_load(dev, fw, name, TZBSP_CVP_PAS_ID, va, res.start,
+		resource_size(&res), NULL);
+	memunmap(va);
+	release_firmware(fw);
+	if (rc) {
+		dprintk(CVP_ERR, "%s: qcom_mdt_load %d\n", __func__, rc);
+		return rc;
+	}
+
+	rc = qcom_scm_pas_auth_and_reset(TZBSP_CVP_PAS_ID);
+	if (rc)
+		dprintk(CVP_ERR, "%s: pas_auth_and_reset %d\n", __func__, rc);
+	return rc;
+}
+
+static void __cvp_fw_unload(void)
+{
+	int rc = qcom_scm_pas_shutdown(TZBSP_CVP_PAS_ID);
+
+	if (rc)
+		dprintk(CVP_ERR, "%s: pas_shutdown %d\n", __func__, rc);
 }
 
 static int __load_fw(struct iris_hfi_device *device)
@@ -4639,10 +4678,9 @@ static int __load_fw(struct iris_hfi_device *device)
 
 	if ((!device->res->use_non_secure_pil && !device->res->firmware_base)
 			|| device->res->use_non_secure_pil) {
-		if (!device->resources.fw.cookie)
-			device->resources.fw.cookie =
-				subsystem_get_with_fwname("cvpss",
-				device->res->fw_name);
+		if (!device->resources.fw.cookie &&
+			!__cvp_fw_load(device))
+			device->resources.fw.cookie = (void *)1;
 
 		if (IS_ERR_OR_NULL(device->resources.fw.cookie)) {
 			dprintk(CVP_ERR, "Failed to download firmware\n");
@@ -4663,7 +4701,7 @@ static int __load_fw(struct iris_hfi_device *device)
 	return rc;
 fail_protect_mem:
 	if (device->resources.fw.cookie)
-		subsystem_put(device->resources.fw.cookie);
+		__cvp_fw_unload();
 	device->resources.fw.cookie = NULL;
 fail_load_fw:
 	call_iris_op(device, power_off, device);
@@ -4684,7 +4722,7 @@ static void __unload_fw(struct iris_hfi_device *device)
 	if (device->state != IRIS_STATE_DEINIT)
 		flush_workqueue(device->iris_pm_workq);
 
-	subsystem_put(device->resources.fw.cookie);
+	__cvp_fw_unload();
 	__interface_queues_release(device);
 	call_iris_op(device, power_off, device);
 	device->resources.fw.cookie = NULL;

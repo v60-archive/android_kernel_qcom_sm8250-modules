@@ -18,6 +18,7 @@
 #include "msm_cvp_core.h"
 #include "msm_cvp_common.h"
 #include "msm_cvp_debug.h"
+#include "msm_cvp_dsp.h"
 #include "msm_cvp_internal.h"
 #include "msm_cvp_res_parse.h"
 #include "msm_cvp_resources.h"
@@ -581,11 +582,15 @@ static int __init msm_cvp_init(void)
 	cvp_driver->frame_buf_cache = KMEM_CACHE(msm_cvp_frame_buf, 0);
 	cvp_driver->internal_buf_cache = KMEM_CACHE(msm_cvp_internal_buffer, 0);
 
+	if (cvp_dsp_device_init())
+		dprintk(CVP_ERR, "Failed to init cvp dsp rpmsg\n");
+
 	return rc;
 }
 
 static void __exit msm_cvp_exit(void)
 {
+	cvp_dsp_device_exit();
 
 	kmem_cache_destroy(cvp_driver->msg_cache);
 	kmem_cache_destroy(cvp_driver->fence_data_cache);
@@ -604,3 +609,4 @@ module_init(msm_cvp_init);
 module_exit(msm_cvp_exit);
 
 MODULE_LICENSE("GPL v2");
+MODULE_IMPORT_NS(DMA_BUF);

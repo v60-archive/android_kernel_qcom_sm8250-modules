@@ -16,6 +16,7 @@
 #include <linux/version.h>
 #include <linux/io.h>
 #include <linux/of_fdt.h>
+#include <soc/qcom/of_common.h>
 #include "msm_cvp_internal.h"
 #include "msm_cvp_debug.h"
 
@@ -126,8 +127,6 @@ static const struct of_device_id msm_cvp_dt_match[] = {
 	},
 	{},
 };
-
-MODULE_DEVICE_TABLE(of, msm_cvp_dt_match);
 
 void *cvp_get_drv_data(struct device *dev)
 {

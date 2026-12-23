@@ -6,7 +6,9 @@
 #include <linux/rpmsg.h>
 #include <linux/of_platform.h>
 #include <linux/of_fdt.h>
+#include <soc/qcom/of_common.h>
 #include <soc/qcom/secure_buffer.h>
+#include <linux/qcom_scm.h>
 #include "cvp_core_hfi.h"
 #include "msm_cvp_dsp.h"
 
@@ -188,11 +190,17 @@ static int cvp_dsp_rpmsg_probe(struct rpmsg_device *rpdev)
 	uint32_t cdsp_state, cvp_shutdown;
 	uint64_t msg_ptr;
 	uint32_t msg_ptr_len;
-	int srcVM[DEST_VM_NUM] = {VMID_HLOS, VMID_CDSP_Q6};
-	int destVM[SRC_VM_NUM] = {VMID_HLOS};
-	int destVMperm[SRC_VM_NUM] = { PERM_READ | PERM_WRITE | PERM_EXEC };
+	u64 srcVM = BIT(VMID_HLOS) | BIT(VMID_CDSP_Q6);
+	struct qcom_scm_vmperm destVM[SRC_VM_NUM] = {
+		{ VMID_HLOS, PERM_READ | PERM_WRITE | PERM_EXEC },
+	};
+	struct device_node *np = rpdev->dev.parent->of_node;
+	const char *label = NULL;
 
-	if (strcmp(rpdev->dev.parent->of_node->name, "cdsp")) {
+	/* the parent may be the glink-edge of the cdsp remoteproc */
+	if (strcmp(np->name, "cdsp") &&
+	    (of_property_read_string(np, "label", &label) ||
+	     strcmp(label, "cdsp"))) {
 		dprintk(CVP_ERR,
 			"%s: Failed to probe rpmsg device.Node name:%s\n",
 			__func__, rpdev->dev.parent->of_node->name);
@@ -208,9 +216,8 @@ static int cvp_dsp_rpmsg_probe(struct rpmsg_device *rpdev)
 	mutex_unlock(&me->smd_mutex);
 
 	if (cdsp_state == STATUS_SSR && cvp_shutdown == STATUS_OK) {
-		err = hyp_assign_phys((uint64_t)msg_ptr,
-			msg_ptr_len, srcVM, DEST_VM_NUM, destVM,
-			destVMperm, SRC_VM_NUM);
+		err = qcom_scm_assign_mem((phys_addr_t)msg_ptr,
+			msg_ptr_len, &srcVM, destVM, SRC_VM_NUM);
 		if (err) {
 			dprintk(CVP_ERR,
 				"%s: Failed to hyp_assign. err=%d\n",
@@ -292,10 +299,11 @@ int cvp_dsp_send_cmd_hfi_queue(phys_addr_t *phys_addr,
 	struct msm_cvp_core *core;
 	struct cvp_dsp_cmd_msg local_cmd_msg;
 	struct cvp_dsp_apps *me = &gfa_cv;
-	int srcVM[SRC_VM_NUM] = {VMID_HLOS};
-	int destVM[DEST_VM_NUM] = {VMID_HLOS, VMID_CDSP_Q6};
-	int destVMperm[DEST_VM_NUM] = { PERM_READ | PERM_WRITE | PERM_EXEC,
-		PERM_READ | PERM_WRITE | PERM_EXEC };
+	u64 srcVM = BIT(VMID_HLOS);
+	struct qcom_scm_vmperm destVM[DEST_VM_NUM] = {
+		{ VMID_HLOS, PERM_READ | PERM_WRITE | PERM_EXEC },
+		{ VMID_CDSP_Q6, PERM_READ | PERM_WRITE | PERM_EXEC },
+	};
 
 	local_cmd_msg.cmd_msg_type = CVP_DSP_SEND_HFI_CMD_QUEUE;
 	local_cmd_msg.msg_ptr = (uint64_t)phys_addr;
@@ -319,9 +327,8 @@ int cvp_dsp_send_cmd_hfi_queue(phys_addr_t *phys_addr,
 		"%s: address of buffer, PA=0x%pK  size_buff=%d ddr_type=%d\n",
 		__func__, phys_addr, size_in_bytes, local_cmd_msg.ddr_type);
 
-	err = hyp_assign_phys((uint64_t)local_cmd_msg.msg_ptr,
-		local_cmd_msg.msg_ptr_len, srcVM, SRC_VM_NUM, destVM,
-		destVMperm, DEST_VM_NUM);
+	err = qcom_scm_assign_mem((phys_addr_t)local_cmd_msg.msg_ptr,
+		local_cmd_msg.msg_ptr_len, &srcVM, destVM, DEST_VM_NUM);
 	if (err) {
 		dprintk(CVP_ERR,
 			"%s: Failed in hyp_assign. err=%d\n",
@@ -422,9 +429,10 @@ int cvp_dsp_shutdown(uint32_t session_flag)
 	struct cvp_dsp_apps *me = &gfa_cv;
 	int err, local_cmd_msg_rsp, timeout;
 	struct cvp_dsp_cmd_msg local_cmd_msg;
-	int srcVM[DEST_VM_NUM] = {VMID_HLOS, VMID_CDSP_Q6};
-	int destVM[SRC_VM_NUM] = {VMID_HLOS};
-	int destVMperm[SRC_VM_NUM] = { PERM_READ | PERM_WRITE | PERM_EXEC };
+	u64 srcVM = BIT(VMID_HLOS) | BIT(VMID_CDSP_Q6);
+	struct qcom_scm_vmperm destVM[SRC_VM_NUM] = {
+		{ VMID_HLOS, PERM_READ | PERM_WRITE | PERM_EXEC },
+	};
 
 	local_cmd_msg.cmd_msg_type = CVP_DSP_SHUTDOWN;
 	err = cvp_dsp_send_cmd
@@ -448,9 +456,8 @@ int cvp_dsp_shutdown(uint32_t session_flag)
 	mutex_unlock(&me->smd_mutex);
 	local_cmd_msg_rsp = cmd_msg_rsp.ret_val;
 	if (local_cmd_msg_rsp == 0) {
-		err = hyp_assign_phys((uint64_t)local_cmd_msg.msg_ptr,
-			local_cmd_msg.msg_ptr_len, srcVM, DEST_VM_NUM,
-			destVM,	destVMperm, SRC_VM_NUM);
+		err = qcom_scm_assign_mem((phys_addr_t)local_cmd_msg.msg_ptr,
+			local_cmd_msg.msg_ptr_len, &srcVM, destVM, SRC_VM_NUM);
 		if (err) {
 			dprintk(CVP_ERR,
 				"%s: Failed to hyp_assign. err=%d\n",
@@ -577,7 +584,7 @@ static struct rpmsg_driver cvp_dsp_rpmsg_client = {
 	},
 };
 
-static int __init cvp_dsp_device_init(void)
+int cvp_dsp_device_init(void)
 {
 	struct cvp_dsp_apps *me = &gfa_cv;
 	int err;
@@ -608,7 +615,7 @@ register_bail:
 	return err;
 }
 
-static void __exit cvp_dsp_device_exit(void)
+void cvp_dsp_device_exit(void)
 {
 	struct cvp_dsp_apps *me = &gfa_cv;
 
@@ -621,7 +628,3 @@ static void __exit cvp_dsp_device_exit(void)
 		unregister_rpmsg_driver(&cvp_dsp_rpmsg_client);
 }
 
-late_initcall(cvp_dsp_device_init);
-module_exit(cvp_dsp_device_exit);
-
-MODULE_LICENSE("GPL v2");
