@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-2.0-only
+VIDC := $(srctree)/$(src)
+
+ccflags-y += -include $(VIDC)/config/konavidconf.h
+ccflags-y += -include $(VIDC)/include/media/msm_vidc_v4l2.h
+ccflags-y += -I$(VIDC)/include/uapi -I$(VIDC)/include -I$(VIDC)/msm/vidc
+
+obj-$(CONFIG_QCOM_KONA_VIDEO) += msm-vidc.o
+
+msm-vidc-y := msm/vidc/msm_v4l2_vidc.o
+msm-vidc-y += msm/vidc/msm_v4l2_private.o
+msm-vidc-y += msm/vidc/msm_vidc_platform.o
+msm-vidc-y += msm/vidc/msm_vidc_common.o
+msm-vidc-y += msm/vidc/msm_vidc.o
+msm-vidc-y += msm/vidc/msm_vdec.o
+msm-vidc-y += msm/vidc/msm_venc.o
+msm-vidc-y += msm/vidc/msm_cvp_internal.o
+msm-vidc-y += msm/vidc/msm_smem.o
+msm-vidc-y += msm/vidc/msm_vidc_debug.o
+msm-vidc-y += msm/vidc/msm_vidc_res_parse.o
+msm-vidc-y += msm/vidc/hfi_common.o
+msm-vidc-y += msm/vidc/hfi_ar50.o
+msm-vidc-y += msm/vidc/hfi_ar50_lt.o
+msm-vidc-y += msm/vidc/hfi_iris1.o
+msm-vidc-y += msm/vidc/hfi_iris2.o
+msm-vidc-y += msm/vidc/hfi_response_handler.o
+msm-vidc-y += msm/vidc/hfi_packetization.o
+msm-vidc-y += msm/vidc/vidc_hfi.o
+msm-vidc-y += msm/vidc/msm_vidc_bus_icc.o
+msm-vidc-y += msm/vidc/msm_vidc_clocks.o
+msm-vidc-y += msm/vidc/msm_vidc_bus_ar50lite.o
+msm-vidc-y += msm/vidc/msm_vidc_bus_iris1.o
+msm-vidc-y += msm/vidc/msm_vidc_bus_iris2.o
+msm-vidc-y += msm/vidc/msm_vidc_buffer_calculations.o

@@ -300,7 +300,11 @@ struct hfi_hybrid_hierp {
 struct hfi_uncompressed_plane_actual_constraints_info {
 	u32 buffer_type;
 	u32 num_planes;
-	struct hfi_uncompressed_plane_constraints rg_plane_format[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		struct hfi_uncompressed_plane_constraints rg_plane_format[1];
+		__DECLARE_FLEX_ARRAY(struct hfi_uncompressed_plane_constraints, rg_plane_format_flex);
+	};
 };
 
 #define HFI_CMD_SYS_OX_START		\
@@ -500,7 +504,11 @@ struct hfi_cmd_session_release_buffer_packet {
 	u32 extra_data_size;
 	int response_req;
 	u32 num_buffers;
-	u32 rg_buffer_info[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u32 rg_buffer_info[1];
+		__DECLARE_FLEX_ARRAY(u32, rg_buffer_info_flex);
+	};
 };
 
 struct hfi_cmd_session_release_resources_packet {
@@ -520,7 +528,11 @@ struct hfi_msg_sys_property_info_packet {
 	u32 size;
 	u32 packet_type;
 	u32 num_properties;
-	u32 rg_property_data[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u32 rg_property_data[1];
+		__DECLARE_FLEX_ARRAY(u32, rg_property_data_flex);
+	};
 };
 
 struct hfi_msg_session_load_resources_done_packet {
@@ -672,7 +684,11 @@ struct hfi_msg_session_property_info_packet {
 	u32 packet_type;
 	u32 sid;
 	u32 num_properties;
-	u32 rg_property_data[1];
+	/* [1] keeps the HFI packet sizes; _flex for the entries past it */
+	union {
+		u32 rg_property_data[1];
+		__DECLARE_FLEX_ARRAY(u32, rg_property_data_flex);
+	};
 };
 
 struct hfi_msg_session_release_resources_done_packet {

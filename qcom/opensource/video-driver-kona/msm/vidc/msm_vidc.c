@@ -193,7 +193,7 @@ int msm_vidc_query_menu(void *instance, struct v4l2_querymenu *qmenu)
 		rc = -EINVAL;
 
 	s_vpr_h(inst->sid,
-		"%s: ctrl: %s: min %d, max %d, menu_skip_mask %#x, qmenu: id %d, index %d, %s\n",
+		"%s: ctrl: %s: min %lld, max %lld, menu_skip_mask %#llx, qmenu: id %d, index %d, %s\n",
 		__func__, ctrl->name, ctrl->minimum, ctrl->maximum,
 		ctrl->menu_skip_mask, qmenu->id, qmenu->index,
 		rc ? "not supported" : "supported");
@@ -378,11 +378,8 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 		return -EINVAL;
 	}
 
-	if (!IS_ALIGNED(b->m.planes[0].length, SZ_4K)) {
-		s_vpr_e(inst->sid, "qbuf: buffer size not 4K aligned - %u\n",
-			b->m.planes[0].length);
-		return -EINVAL;
-	}
+	/* dma-bufs are page granular, Codec2 reports the unrounded size */
+	b->m.planes[0].length = ALIGN(b->m.planes[0].length, SZ_4K);
 
 	q = msm_comm_get_vb2q(inst, b->type);
 	if (!q) {
@@ -434,7 +431,7 @@ int msm_vidc_qbuf(void *instance, struct v4l2_buffer *b)
 		&& b->type == INPUT_MPLANE)
 		b->flags |= V4L2_BUF_FLAG_PERF_MODE;
 
-	rc = vb2_qbuf(&q->vb2_bufq, b);
+	rc = vb2_qbuf(&q->vb2_bufq, NULL, b);
 	if (rc)
 		s_vpr_e(inst->sid, "Failed to qbuf, %d\n", rc);
 unlock:
@@ -583,8 +580,8 @@ int msm_vidc_enum_framesizes(void *instance, struct v4l2_frmsizeenum *fsize)
 }
 EXPORT_SYMBOL(msm_vidc_enum_framesizes);
 
-static void *vidc_get_userptr(struct device *dev, unsigned long vaddr,
-			unsigned long size, enum dma_data_direction dma_dir)
+static void *vidc_get_userptr(struct vb2_buffer *vb, struct device *dev,
+			unsigned long vaddr, unsigned long size)
 {
 	return (void *)0xdeadbeef;
 }

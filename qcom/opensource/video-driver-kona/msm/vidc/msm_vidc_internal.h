@@ -13,8 +13,6 @@
 #include <linux/completion.h>
 #include <linux/wait.h>
 #include <linux/workqueue.h>
-#include <linux/msm-bus.h>
-#include <linux/msm-bus-board.h>
 #include <linux/kref.h>
 #include <media/v4l2-dev.h>
 #include <media/v4l2-device.h>
@@ -25,8 +23,11 @@
 #include <media/videobuf2-v4l2.h>
 #include "msm_vidc.h"
 #include <media/msm_media_info.h>
+#include "msm_vidc_bus_icc.h"
 #include "vidc_hfi_api.h"
 #include "vidc_hfi_helper.h"
+
+#define SMEM_IMAGE_VERSION_TABLE	469
 
 #define MSM_VIDC_DRV_NAME "msm_vidc_driver"
 

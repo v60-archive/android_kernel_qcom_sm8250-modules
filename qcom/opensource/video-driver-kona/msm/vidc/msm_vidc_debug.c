@@ -9,6 +9,7 @@
 #include "msm_vidc_debug.h"
 #include "vidc_hfi_api.h"
 #include <linux/of_fdt.h>
+#include <soc/qcom/of_common.h>
 
 int msm_vidc_debug = VIDC_ERR | VIDC_PRINTK |
 	FW_ERROR | FW_FATAL | FW_FTRACE;
@@ -162,7 +163,7 @@ static ssize_t debug_level_write(struct file *filp, const char __user *buf,
 
 	/* filter partial writes and invalid commands */
 	if (*ppos != 0 || count >= sizeof(kbuf) || count == 0) {
-		d_vpr_e("returning error - pos %d, count %d\n", *ppos, count);
+		d_vpr_e("returning error - pos %lld, count %zu\n", *ppos, count);
 		rc = -EINVAL;
 	}
 
@@ -217,14 +218,8 @@ struct dentry *msm_vidc_debugfs_init_drv(void)
 	}
 
 #define __debugfs_create(__type, __name, __value) ({                          \
-	struct dentry *f = debugfs_create_##__type(__name, 0644,	\
-		dir, __value);                                                \
-	if (IS_ERR_OR_NULL(f)) {                                              \
-		d_vpr_e("Failed creating debugfs file '%pd/%s'\n",  \
-			dir, __name);                                         \
-		f = NULL;                                                     \
-	}                                                                     \
-	f;                                                                    \
+	debugfs_create_##__type(__name, 0644, dir, __value);                  \
+	true;                                                                 \
 })
 
 	ok =
@@ -678,6 +673,7 @@ inline void update_log_ctxt(u32 sid, u32 session_type, u32 fourcc)
 	case MSM_VIDC_CVP:
 		type = 'c';
 		s_type = VIDC_CVP;
+		fallthrough;
 	default:
 		type = '.';
 		break;

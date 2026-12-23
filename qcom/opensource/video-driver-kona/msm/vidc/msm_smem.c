@@ -3,19 +3,40 @@
  * Copyright (c) 2012-2020, The Linux Foundation. All rights reserved.
  */
 
-#include <asm/dma-iommu.h>
 #include <linux/dma-buf.h>
 #include <linux/dma-direction.h>
 #include <linux/iommu.h>
 #include <linux/msm_dma_iommu_mapping.h>
 #include <linux/msm_ion.h>
-#include <linux/ion_kernel.h>
+#include <linux/ion.h>
+#include <linux/dma-heap.h>
+#include <linux/mem-buf.h>
+#include <linux/qcom-dma-mapping.h>
+#include <soc/qcom/secure_buffer.h>
 #include <linux/slab.h>
 #include <linux/types.h>
 #include "msm_vidc.h"
 #include "msm_vidc_debug.h"
 #include "msm_vidc_resources.h"
 
+
+/*
+ * The dma-heaps have no get_flags op. Their begin/end_cpu_access skip uncached
+ * buffers, so every buffer is reported as cached. Cache maintenance has to stay
+ * in this driver, the codec HAL relies on it.
+ */
+static int msm_smem_get_flags(struct dma_buf *dbuf, unsigned long *flags)
+{
+	int rc = dma_buf_get_flags(dbuf, flags);
+
+	if (rc || dbuf->ops->get_flags)
+		return rc;
+
+	*flags = ION_FLAG_CACHED;
+	if (!mem_buf_dma_buf_exclusive_owner(dbuf))
+		*flags |= ION_FLAG_SECURE;
+	return 0;
+}
 
 static int msm_dma_get_device_address(struct dma_buf *dbuf, unsigned long align,
 	dma_addr_t *iova, unsigned long *buffer_size,
@@ -76,9 +97,6 @@ static int msm_dma_get_device_address(struct dma_buf *dbuf, unsigned long align,
 		 * required buffer size
 		 */
 		attach->dma_map_attrs |= DMA_ATTR_SKIP_CPU_SYNC;
-		if (res->sys_cache_present)
-			attach->dma_map_attrs |=
-				DMA_ATTR_IOMMU_USE_UPSTREAM_HINT;
 
 		table = dma_buf_map_attachment(attach, DMA_BIDIRECTIONAL);
 		if (IS_ERR_OR_NULL(table)) {
@@ -221,7 +239,7 @@ int msm_smem_map_dma_buf(struct msm_vidc_inst *inst, struct msm_smem *smem)
 
 	smem->dma_buf = dbuf;
 
-	rc = dma_buf_get_flags(dbuf, &ion_flags);
+	rc = msm_smem_get_flags(dbuf, &ion_flags);
 	if (rc) {
 		s_vpr_e(inst->sid, "Failed to get dma buf flags: %d\n", rc);
 		goto exit;
@@ -348,6 +366,10 @@ static int alloc_dma_mem(size_t size, u32 align, u32 flags,
 	int rc = 0;
 	int ion_flags = 0;
 	struct dma_buf *dbuf = NULL;
+	const char *heap_name;
+	struct dma_heap *heap;
+	bool lend_bitstream = false;
+	struct iosys_map map;
 
 	if (!res) {
 		s_vpr_e(sid, "%s: NULL res\n", __func__);
@@ -396,14 +418,56 @@ static int alloc_dma_mem(size_t size, u32 align, u32 flags,
 		flags |= SMEM_SECURE;
 	}
 
+	/* CP_BITSTREAM has no heap of its own, it is system memory lent to the VMID */
+	if (ion_flags & ION_FLAG_SECURE) {
+		if (ion_flags & ION_FLAG_CP_PIXEL) {
+			heap_name = "qcom,secure-pixel";
+		} else if (ion_flags & ION_FLAG_CP_NON_PIXEL) {
+			heap_name = "qcom,secure-non-pixel";
+		} else {
+			heap_name = "qcom,system";
+			lend_bitstream = true;
+		}
+	} else if (heap_mask == ION_HEAP(ION_ADSP_HEAP_ID)) {
+		heap_name = "qcom,adsp";
+	} else {
+		heap_name = (ion_flags & ION_FLAG_CACHED) ?
+			"qcom,system" : "qcom,system-uncached";
+	}
+
 	trace_msm_smem_buffer_dma_op_start("ALLOC", (u32)buffer_type,
 		heap_mask, size, align, flags, map_kernel);
-	dbuf = ion_alloc(size, heap_mask, ion_flags);
-	if (IS_ERR_OR_NULL(dbuf)) {
-		s_vpr_e(sid, "Failed to allocate shared memory = %zx, %#x\n",
-		size, flags);
+	heap = dma_heap_find(heap_name);
+	if (!heap) {
+		s_vpr_e(sid, "%s: no dma-heap %s\n", __func__, heap_name);
 		rc = -ENOMEM;
 		goto fail_shared_mem_alloc;
+	}
+	dbuf = dma_heap_buffer_alloc(heap, size, 0, 0);
+	dma_heap_put(heap);
+	if (IS_ERR_OR_NULL(dbuf)) {
+		s_vpr_e(sid, "Failed to allocate shared memory = %zx, %#x (%s)\n",
+		size, flags, heap_name);
+		rc = -ENOMEM;
+		goto fail_shared_mem_alloc;
+	}
+
+	if (lend_bitstream) {
+		int vmids[1] = { VMID_CP_BITSTREAM };
+		int perms[1] = { PERM_READ | PERM_WRITE };
+		struct mem_buf_lend_kernel_arg lend_arg = {
+			.nr_acl_entries = ARRAY_SIZE(vmids),
+			.vmids = vmids,
+			.perms = perms,
+		};
+
+		rc = mem_buf_lend(dbuf, &lend_arg);
+		if (rc) {
+			s_vpr_e(sid, "%s: bitstream lend failed %d\n",
+				__func__, rc);
+			dma_buf_put(dbuf);
+			goto fail_shared_mem_alloc;
+		}
 	}
 	trace_msm_smem_buffer_dma_op_end("ALLOC", (u32)buffer_type,
 		heap_mask, size, align, flags, map_kernel);
@@ -432,7 +496,7 @@ static int alloc_dma_mem(size_t size, u32 align, u32 flags,
 
 	if (map_kernel) {
 		dma_buf_begin_cpu_access(dbuf, DMA_BIDIRECTIONAL);
-		mem->kvaddr = dma_buf_vmap(dbuf);
+		mem->kvaddr = dma_buf_vmap(dbuf, &map) ? NULL : map.vaddr;
 		if (!mem->kvaddr) {
 			s_vpr_e(sid, "Failed to map shared mem in kernel\n");
 			rc = -EIO;
@@ -469,7 +533,9 @@ static int free_dma_mem(struct msm_smem *mem, u32 sid)
 	}
 
 	if (mem->kvaddr) {
-		dma_buf_vunmap(mem->dma_buf, mem->kvaddr);
+		struct iosys_map map = IOSYS_MAP_INIT_VADDR(mem->kvaddr);
+
+		dma_buf_vunmap(mem->dma_buf, &map);
 		mem->kvaddr = NULL;
 		dma_buf_end_cpu_access(mem->dma_buf, DMA_BIDIRECTIONAL);
 	}
@@ -532,7 +598,7 @@ int msm_smem_cache_operations(struct dma_buf *dbuf,
 	}
 
 	/* Return if buffer doesn't support caching */
-	rc = dma_buf_get_flags(dbuf, &flags);
+	rc = msm_smem_get_flags(dbuf, &flags);
 	if (rc) {
 		s_vpr_e(sid, "%s: dma_buf_get_flags failed, err %d\n",
 			__func__, rc);
@@ -552,7 +618,7 @@ int msm_smem_cache_operations(struct dma_buf *dbuf,
 				offset, size);
 		break;
 	case SMEM_CACHE_INVALIDATE:
-		rc = dma_buf_begin_cpu_access_partial(dbuf, DMA_TO_DEVICE,
+		rc = dma_buf_begin_cpu_access_partial(dbuf, DMA_FROM_DEVICE,
 				offset, size);
 		if (rc)
 			break;

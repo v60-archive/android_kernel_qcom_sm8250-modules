@@ -16,6 +16,7 @@
 #include <linux/version.h>
 #include <linux/io.h>
 #include <linux/of_fdt.h>
+#include <soc/qcom/of_common.h>
 #include "msm_vidc_internal.h"
 #include "msm_vidc_debug.h"
 
@@ -2099,8 +2100,6 @@ static const struct of_device_id msm_vidc_dt_match[] = {
 	{},
 };
 
-MODULE_DEVICE_TABLE(of, msm_vidc_dt_match);
-
 static int msm_vidc_read_efuse(
 		struct msm_vidc_platform_data *data, struct device *dev)
 {
@@ -2146,12 +2145,10 @@ static int msm_vidc_read_rank(
 		struct msm_vidc_platform_data *data, struct device *dev)
 {
 	uint32_t num_ranks = 0;
-	/*default channel is ch0 for bengal*/
-	uint32_t channel = 0;
 
 	/*default sku-version*/
 	data->sku_version = SKU_VERSION_0;
-	num_ranks = of_fdt_get_ddrrank(channel);
+	num_ranks = -ENOENT;	/* no of_fdt_get_ddrrank(), bengal only */
 
 	if (num_ranks == -ENOENT) {
 		d_vpr_e("Failed to get ddr rank of device\n");

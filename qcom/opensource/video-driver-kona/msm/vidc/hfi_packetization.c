@@ -109,7 +109,7 @@ int create_pkt_cmd_sys_debug_config(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_DEBUG_CONFIG;
-	hfi = (struct hfi_debug_config *) &pkt->rg_property_data[1];
+	hfi = (struct hfi_debug_config *) &pkt->rg_property_data_flex[1];
 	hfi->debug_config = mode;
 	hfi->debug_mode = HFI_DEBUG_MODE_QUEUE;
 	if (msm_vidc_fw_debug_mode
@@ -132,8 +132,8 @@ int create_pkt_cmd_sys_coverage_config(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_CONFIG_COVERAGE;
-	pkt->rg_property_data[1] = mode;
-	s_vpr_h(sid, "Firmware coverage mode %d\n", pkt->rg_property_data[1]);
+	pkt->rg_property_data_flex[1] = mode;
+	s_vpr_h(sid, "Firmware coverage mode %d\n", pkt->rg_property_data_flex[1]);
 	return 0;
 }
 
@@ -263,7 +263,7 @@ int create_pkt_cmd_sys_ubwc_config(
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_UBWC_CONFIG;
 	hfi = (struct hfi_cmd_sys_set_ubwc_config_packet_type *)
-		&pkt->rg_property_data[1];
+		&pkt->rg_property_data_flex[1];
 
 	hfi->max_channels = ubwc_config->max_channels;
 	hfi->override_bit_info.max_channel_override =
@@ -318,7 +318,7 @@ int create_pkt_cmd_sys_power_control(
 	pkt->packet_type = HFI_CMD_SYS_SET_PROPERTY;
 	pkt->num_properties = 1;
 	pkt->rg_property_data[0] = HFI_PROPERTY_SYS_CODEC_POWER_PLANE_CTRL;
-	hfi = (struct hfi_enable *) &pkt->rg_property_data[1];
+	hfi = (struct hfi_enable *) &pkt->rg_property_data_flex[1];
 	hfi->enable = enable;
 	return 0;
 }
@@ -406,7 +406,7 @@ int create_pkt_cmd_session_set_buffers(
 		pkt->size = sizeof(struct hfi_cmd_session_set_buffers_packet) +
 			((buffer_info->num_buffers - 1) * sizeof(u32));
 		for (i = 0; i < pkt->num_buffers; i++) {
-			pkt->rg_buffer_info[i] =
+			pkt->rg_buffer_info_flex[i] =
 				(u32)buffer_info->align_device_addr;
 		}
 	}
@@ -450,7 +450,7 @@ int create_pkt_cmd_session_release_buffers(
 				sizeof(struct hfi_buffer_info));
 	} else {
 		for (i = 0; i < pkt->num_buffers; i++) {
-			pkt->rg_buffer_info[i] =
+			pkt->rg_buffer_info_flex[i] =
 				(u32)buffer_info->align_device_addr;
 		}
 		pkt->extra_data_size = 0;
@@ -691,7 +691,7 @@ int create_pkt_cmd_session_set_property(
 	pkt->size += size;
 	pkt->rg_property_data[0] = ptype;
 	if (size && pdata)
-		memcpy(&pkt->rg_property_data[1], pdata, size);
+		memcpy(&pkt->rg_property_data_flex[1], pdata, size);
 
 	s_vpr_h(pkt->sid, "Setting HAL Property = 0x%x\n", ptype);
 	return 0;

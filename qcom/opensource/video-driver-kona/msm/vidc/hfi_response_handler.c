@@ -408,7 +408,7 @@ static int hfi_process_event_notify(u32 device_id,
 	struct hfi_msg_event_notify_packet *pkt = _pkt;
 
 	if (pkt->size < sizeof(struct hfi_msg_event_notify_packet)) {
-		d_vpr_e("%s: invalid params %u %u\n", __func__,
+		d_vpr_e("%s: invalid params %u %lu\n", __func__,
 			pkt->size, sizeof(struct hfi_msg_event_notify_packet));
 		return -E2BIG;
 	}
@@ -516,13 +516,13 @@ static void hfi_process_sess_get_prop_buf_req(
 	req_bytes = prop->size - sizeof(
 			struct hfi_msg_session_property_info_packet);
 	if (!req_bytes || req_bytes % sizeof(struct hfi_buffer_requirements) ||
-		!prop->rg_property_data[1]) {
+		!prop->rg_property_data_flex[1]) {
 		s_vpr_e(sid, "%s: bad_pkt: %d\n", __func__,	req_bytes);
 		return;
 	}
 
 	hfi_buf_req = (struct hfi_buffer_requirements *)
-		&prop->rg_property_data[1];
+		&prop->rg_property_data_flex[1];
 
 	if (!hfi_buf_req) {
 		s_vpr_e(sid, "%s: invalid buffer req pointer\n", __func__);
@@ -1119,12 +1119,12 @@ static void hfi_process_sys_get_prop_image_version(
 
 	req_bytes = pkt->size - sizeof(*pkt);
 	if (req_bytes < version_string_size ||
-			!pkt->rg_property_data[1] ||
+			!pkt->rg_property_data_flex[1] ||
 			pkt->num_properties > 1) {
 		d_vpr_e("%s: bad_pkt: %d\n", __func__, req_bytes);
 		return;
 	}
-	str_image_version = (u8 *)&pkt->rg_property_data[1];
+	str_image_version = (u8 *)&pkt->rg_property_data_flex[1];
 	/*
 	 * The version string returned by firmware includes null
 	 * characters at the start and in between. Replace the null
